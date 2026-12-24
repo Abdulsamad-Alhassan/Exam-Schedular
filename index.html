@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finals Adaptive Study Scheduler</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbar and smooth transitions */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+    .checkbox-custom:checked + label {
+      text-decoration: line-through;
+      color: #71717a;
+    }
+    @keyframes slideUpFade {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-toast {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen pb-24 selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Sticky Header & Progress Dashboard -->
+  <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-5xl mx-auto px-4 py-3.5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+              </svg>
+            </span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Finals Command Center</h1>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">Night-Owl Mode</span>
+            <button type="button" id="sync-status" onclick="openSyncModal()" title="Cloud Sync Settings"
+              class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer">
+              <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+              <span id="sync-label">Connecting...</span>
+            </button>
+          </div>
+          <p class="text-xs text-zinc-400 mt-0.5">Check off chapters as you finish. Tap <span class="text-rose-400 font-medium">Didn't Finish</span> on any block to auto-reschedule.</p>
+        </div>
+
+        <!-- Global Controls -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="openAddModal()"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Add</span>
+          </button>
+          <button id="btn-progress" onclick="toggleProgressPanel()" aria-expanded="false"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span>Progress</span>
+            <span id="overall-pct-pill" class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-[10px] font-bold">0%</span>
+            <svg id="progress-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <button id="btn-undo" onclick="undoLastAction()" disabled
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5m-5 5l5 5" />
+            </svg>
+            Undo
+          </button>
+          <button onclick="copyStatusSummary()"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Status
+          </button>
+          <button onclick="openResetModal()"
+            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Subject Progress Pills (Collapsed by default for a compact mobile header) -->
+      <div id="progress-summary" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3.5 pt-3 border-t border-zinc-800/70">
+        <!-- Dynamically rendered by JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+    <!-- View Tabs & Quick Filter -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div class="inline-flex p-1 rounded-xl bg-zinc-900 border border-zinc-800 self-start">
+        <button id="tab-schedule" onclick="switchView('schedule')"
+          class="px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm">
+          Schedule View
+        </button>
+        <button id="tab-checklist" onclick="switchView('checklist')"
+          class="px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200">
+          All Chapters Checklist
+        </button>
+      </div>
+
+      <div id="subject-legend" class="flex items-center gap-2 flex-wrap text-xs text-zinc-400">
+        <!-- Dynamically rendered by JS -->
+      </div>
+    </div>
+
+    <!-- Reschedule Banner (Shown if crunch mode or active shifts exist) -->
+    <div id="status-banner" class="hidden mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3"></div>
+
+    <!-- Schedule Container -->
+    <div id="view-schedule" class="space-y-5">
+      <!-- Dynamically rendered Day Cards -->
+    </div>
+
+    <!-- Checklist Container -->
+    <div id="view-checklist" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Dynamically rendered Subject Checklists -->
+    </div>
+  </main>
+
+  <!-- Custom Reset Confirmation Modal (No native confirm()) -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-white">Reset Entire Schedule?</h3>
+      <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+        This will restore the original night-owl plan and clear all checkmarks and missed-block adjustments.
+      </p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button onclick="closeResetModal()"
+          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+          Cancel
+        </button>
+        <button onclick="confirmReset()"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-500 transition">
+          Yes, Reset Plan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Chapter / New Course Modal (Hidden by default) -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAddModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white">Add Chapter to Schedule</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">We'll place it in the best open block before the exam.</p>
+        </div>
+        <button onclick="closeAddModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-chapter-form" onsubmit="handleAddChapterSubmit(event)" class="space-y-3.5">
+        <!-- Chapter Title -->
+        <div>
+          <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1.5">Chapter / Topic Name</label>
+          <input id="input-chapter-title" type="text" required placeholder="e.g., Ch. 13: Transformers & Attention"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Course Selector + New Course Toggle -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="input-course-select" class="text-xs font-semibold text-zinc-300">Course</label>
+            <button type="button" id="btn-toggle-new-course" onclick="toggleNewCourseFields()"
+              class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition">
+              + New Course
+            </button>
+          </div>
+          <select id="input-course-select"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Collapsible New Course Section -->
+        <div id="new-course-fields" class="hidden rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">New Course Details</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label for="input-new-course-name" class="block text-[11px] font-medium text-zinc-400 mb-1">Course Name</label>
+              <input id="input-new-course-name" type="text" placeholder="e.g., Natural Language Processing"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label for="input-new-course-short" class="block text-[11px] font-medium text-zinc-400 mb-1">Short Tag</label>
+              <input id="input-new-course-short" type="text" maxlength="6" placeholder="e.g., NLP"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 uppercase focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <div>
+            <label for="input-new-course-date" class="block text-[11px] font-medium text-zinc-400 mb-1">Final Exam Date</label>
+            <input id="input-new-course-date" type="date" value="2026-12-30"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark]" />
+          </div>
+        </div>
+
+        <!-- Chapter Category -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Study Type</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="chapter-category" value="New" checked class="peer sr-only" />
+              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-indigo-500/15 peer-checked:text-indigo-300 peer-checked:border-indigo-500/40 transition">
+                New
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="chapter-category" value="Revision" class="peer sr-only" />
+              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-sky-500/15 peer-checked:text-sky-300 peer-checked:border-sky-500/40 transition">
+                Revision
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="chapter-category" value="Practice" class="peer sr-only" />
+              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-fuchsia-500/15 peer-checked:text-fuchsia-300 peer-checked:border-fuchsia-500/40 transition">
+                Practice
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAddModal()"
+            class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+            Cancel
+          </button>
+          <button type="submit"
+            class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
+            Add to Best Slot
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cloud Sync Modal (Optional Sync Code for GitHub Pages / Multi-Device) -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeSyncModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">Cloud Sync</h3>
+        <button type="button" onclick="closeSyncModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-400 leading-relaxed">
+        Enter a personal <span class="text-zinc-200 font-medium">Sync Code</span> to keep your progress across devices or after clearing browser cache.
+      </p>
+      <form onsubmit="applySyncCode(event)" class="mt-4 space-y-3">
+        <div>
+          <label for="input-sync-code" class="block text-xs font-semibold text-zinc-300 mb-1.5">Personal Sync Code</label>
+          <input id="input-sync-code" type="text" maxlength="32" placeholder="e.g., finals-2026-myname"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+          <p id="sync-modal-hint" class="text-[11px] text-zinc-500 mt-1.5"></p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeSyncModal()"
+            class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+            Close
+          </button>
+          <button type="submit"
+            class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 transition">
+            Connect Sync Code
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none max-w-sm ml-auto"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * ============================================================================
+     * GITHUB PAGES CLOUD CONFIG
+     * ============================================================================
+     * When hosting this file on GitHub Pages (as index.html):
+     * 1. Paste your Firebase Web App config below.
+     * 2. Set MY_SYNC_CODE to a secret personal code (e.g. "hanji-finals-2026")
+     *    so your schedule reloads even after clearing cache or switching devices.
+     */
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB9bYeC3jLBeee-Uv2YrD00TmuwgwTZZN8",
+      authDomain: "exam-schedular-c186c.firebaseapp.com",
+      projectId: "exam-schedular-c186c",
+      storageBucket: "exam-schedular-c186c.firebasestorage.app",
+      messagingSenderId: "574786691702",
+      appId: "1:574786691702:web:36ef732a09cf09821a3557",
+    };
+
+    const MY_SYNC_CODE = "tigre-finals-2026"; // Keeps your schedule synced even after clearing cache
+
+    /**
+     * ============================================================================
+     * DATA MODEL & INITIAL NIGHT-OWL SCHEDULE
+     * ============================================================================
+     */
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'finals-study-scheduler';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let activeSyncCode = MY_SYNC_CODE.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+
+    const SUBJECTS = {
+      DL: {
+        id: 'DL',
+        name: 'Deep Learning',
+        short: 'DL',
+        examDate: 'Sun, Dec 27',
+        deadlineSlot: 11,
+        color: {
+          badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+          bar: 'bg-indigo-500',
+          dot: 'bg-indigo-400',
+          border: 'border-indigo-500/30',
+          accentText: 'text-indigo-400',
+        },
+      },
+      KRR: {
+        id: 'KRR',
+        name: 'Knowledge Representation & Reasoning',
+        short: 'KRR',
+        examDate: 'Tue, Dec 29',
+        deadlineSlot: 15,
+        color: {
+          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          bar: 'bg-emerald-500',
+          dot: 'bg-emerald-400',
+          border: 'border-emerald-500/30',
+          accentText: 'text-emerald-400',
+        },
+      },
+      PCA: {
+        id: 'PCA',
+        name: 'Parallel Computer Architecture',
+        short: 'PCA',
+        examDate: 'Thu, Dec 31',
+        deadlineSlot: 19,
+        color: {
+          badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          bar: 'bg-amber-500',
+          dot: 'bg-amber-400',
+          border: 'border-amber-500/30',
+          accentText: 'text-amber-400',
+        },
+      },
+    };
+
+    const CUSTOM_COLOR_PALETTE = [
+      {
+        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        bar: 'bg-cyan-500',
+        dot: 'bg-cyan-400',
+        border: 'border-cyan-500/30',
+        accentText: 'text-cyan-400',
+      },
+      {
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        bar: 'bg-rose-500',
+        dot: 'bg-rose-400',
+        border: 'border-rose-500/30',
+        accentText: 'text-rose-400',
+      },
+      {
+        badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+        bar: 'bg-violet-500',
+        dot: 'bg-violet-400',
+        border: 'border-violet-500/30',
+        accentText: 'text-violet-400',
+      },
+      {
+        badge: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+        bar: 'bg-lime-500',
+        dot: 'bg-lime-400',
+        border: 'border-lime-500/30',
+        accentText: 'text-lime-400',
+      },
+    ];
+
+    function getAllSubjects() {
+      return { ...SUBJECTS, ...(state.customSubjects || {}) };
+    }
+
+    // Definition of all 9 days and their 3 daily blocks (20 study slots + 7 fixed exam/rest slots)
+    const INITIAL_DAYS = [
+      {
+        id: 'dec23',
+        iso: '12-23',
+        label: 'Wed, Dec 23',
+        tag: 'Day 1',
+        slots: [
+          { index: 0, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 1, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 2, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec24',
+        iso: '12-24',
+        label: 'Thu, Dec 24',
+        tag: 'Day 2',
+        slots: [
+          { index: 3, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 4, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 5, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec25',
+        iso: '12-25',
+        label: 'Fri, Dec 25',
+        tag: 'Day 3',
+        slots: [
+          { index: 6, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 7, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 8, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec26',
+        iso: '12-26',
+        label: 'Sat, Dec 26',
+        tag: 'Pre-DL Exam',
+        slots: [
+          { index: 9, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 10, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 11, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec27',
+        iso: '12-27',
+        label: 'Sun, Dec 27',
+        tag: 'DL EXAM DAY',
+        examSubject: 'DL',
+        slots: [
+          { index: -1, label: 'EXAM', time: 'Deep Learning Final', type: 'exam', subject: 'DL' },
+          { index: -2, label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
+          { index: 12, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec28',
+        iso: '12-28',
+        label: 'Mon, Dec 28',
+        tag: 'Pre-KRR Exam',
+        slots: [
+          { index: 13, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 14, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 15, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec29',
+        iso: '12-29',
+        label: 'Tue, Dec 29',
+        tag: 'KRR EXAM DAY',
+        examSubject: 'KRR',
+        slots: [
+          { index: -3, label: 'EXAM', time: 'Knowledge Rep. & Reasoning Final', type: 'exam', subject: 'KRR' },
+          { index: -4, label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
+          { index: 16, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec30',
+        iso: '12-30',
+        label: 'Wed, Dec 30',
+        tag: 'Pre-PCA Exam',
+        slots: [
+          { index: 17, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+          { index: 18, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+          { index: 19, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+        ],
+      },
+      {
+        id: 'dec31',
+        iso: '12-31',
+        label: 'Thu, Dec 31',
+        tag: 'PCA EXAM DAY',
+        examSubject: 'PCA',
+        slots: [
+          { index: -5, label: 'EXAM', time: 'Parallel Computer Arch. Final', type: 'exam', subject: 'PCA' },
+          { index: -6, label: 'Finished!', time: 'Finals Complete 🎉', type: 'rest' },
+        ],
+      },
+    ];
+
+    /**
+     * All chapters & practice items from the user's PDF checklist,
+     * mapped to their initial optimal night-owl slots (New Material First).
+     */
+    function createInitialItems() {
+      return [
+        // --- DEEP LEARNING (Slots 0..11) ---
+        // Slot 0: Wed Block 1
+        { id: 'dl-6', subject: 'DL', title: 'Ch. 6: Recurrent Neural Networks (RNNs)', category: 'New', weight: 1.5, order: 1, slotIndex: 0, done: false },
+        { id: 'dl-7', subject: 'DL', title: 'Ch. 7: Long Short-Term Memory (LSTM)', category: 'New', weight: 1.5, order: 2, slotIndex: 0, done: false },
+        // Slot 2: Wed Block 3
+        { id: 'dl-8', subject: 'DL', title: 'Ch. 8: Deep Learning Frameworks', category: 'New', weight: 1, order: 3, slotIndex: 2, done: false },
+        { id: 'dl-9', subject: 'DL', title: 'Ch. 9: Data Augmentation & Transfer', category: 'New', weight: 1.2, order: 4, slotIndex: 2, done: false },
+        // Slot 3: Thu Block 1
+        { id: 'dl-10', subject: 'DL', title: 'Ch. 10: Autoencoders', category: 'New', weight: 1.2, order: 5, slotIndex: 3, done: false },
+        { id: 'dl-11', subject: 'DL', title: 'Ch. 11: Generative Models', category: 'New', weight: 1.3, order: 6, slotIndex: 3, done: false },
+        { id: 'dl-12', subject: 'DL', title: 'Ch. 12: Ethics in Deep Learning', category: 'New', weight: 0.6, order: 7, slotIndex: 3, done: false },
+        // Slot 6: Fri Block 1 (Midterm Revision)
+        { id: 'dl-1', subject: 'DL', title: 'Ch. 1: Intro to Deep Learning', category: 'Revision', weight: 0.4, order: 8, slotIndex: 6, done: false },
+        { id: 'dl-2', subject: 'DL', title: 'Ch. 2: Gradient Descent', category: 'Revision', weight: 0.6, order: 9, slotIndex: 6, done: false },
+        { id: 'dl-3', subject: 'DL', title: 'Ch. 3: Backpropagation', category: 'Revision', weight: 0.8, order: 10, slotIndex: 6, done: false },
+        { id: 'dl-4', subject: 'DL', title: 'Ch. 4: Convolutional Neural Networks', category: 'Revision', weight: 0.7, order: 11, slotIndex: 6, done: false },
+        { id: 'dl-5', subject: 'DL', title: 'Ch. 5: CNNs (Cont.)', category: 'Revision', weight: 0.7, order: 12, slotIndex: 6, done: false },
+        // Slots 9, 10, 11: Sat Practice & Final Review
+        { id: 'dl-p1', subject: 'DL', title: 'Deep Dive: Ch. 6–11 Weak Spots', category: 'Practice', weight: 2.0, order: 13, slotIndex: 9, done: false },
+        { id: 'dl-p2', subject: 'DL', title: 'Past Papers & MCQs (Ch. 1–12)', category: 'Practice', weight: 2.0, order: 14, slotIndex: 10, done: false },
+        { id: 'dl-p3', subject: 'DL', title: 'Light Formula & Concept Recap', category: 'Practice', weight: 1.0, order: 15, slotIndex: 11, done: false },
+
+        // --- KRR (Slots 0..15) ---
+        // Slot 1: Wed Block 2
+        { id: 'krr-6', subject: 'KRR', title: 'Ch. 6: Description Logics as KR Languages', category: 'New', weight: 1.5, order: 1, slotIndex: 1, done: false },
+        { id: 'krr-7', subject: 'KRR', title: 'Ch. 7: Proof Techniques', category: 'New', weight: 1.5, order: 2, slotIndex: 1, done: false },
+        // Slot 5: Thu Block 3
+        { id: 'krr-8', subject: 'KRR', title: 'Ch. 8: Reasoning in Description Logics', category: 'New', weight: 1.6, order: 3, slotIndex: 5, done: false },
+        { id: 'krr-9', subject: 'KRR', title: 'Ch. 9: Ontologies & Knowledge Graphs', category: 'New', weight: 1.2, order: 4, slotIndex: 5, done: false },
+        // Slot 8: Fri Block 3
+        { id: 'krr-10', subject: 'KRR', title: 'Ch. 10: Fuzzy Logic as a KR Language', category: 'New', weight: 1.3, order: 5, slotIndex: 8, done: false },
+        { id: 'krr-11', subject: 'KRR', title: 'Ch. 11: Neuro-Fuzzy Systems (ANFIS)', category: 'New', weight: 1.5, order: 6, slotIndex: 8, done: false },
+        // Slot 12: Sun Block 3 (Post-DL Exam)
+        { id: 'krr-12', subject: 'KRR', title: 'Ch. 12: Situation Calculus', category: 'New', weight: 1.6, order: 7, slotIndex: 12, done: false },
+        // Slot 13: Mon Block 1 (Midterm Revision)
+        { id: 'krr-1', subject: 'KRR', title: 'Ch. 1: Introduction to KRR', category: 'Revision', weight: 0.4, order: 8, slotIndex: 13, done: false },
+        { id: 'krr-2', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.6, order: 9, slotIndex: 13, done: false },
+        { id: 'krr-3', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.7, order: 10, slotIndex: 13, done: false },
+        { id: 'krr-4', subject: 'KRR', title: 'Ch. 4: Consolidation: PL & FOL Review', category: 'Revision', weight: 0.5, order: 11, slotIndex: 13, done: false },
+        { id: 'krr-5', subject: 'KRR', title: 'Ch. 5: Resolution & Unification', category: 'Revision', weight: 0.9, order: 12, slotIndex: 13, done: false },
+        // Slots 14, 15: Mon Practice & Review
+        { id: 'krr-p1', subject: 'KRR', title: 'Reasoning Drills (DL, Proofs, ANFIS, SitCalc)', category: 'Practice', weight: 2.0, order: 13, slotIndex: 14, done: false },
+        { id: 'krr-p2', subject: 'KRR', title: 'Past Questions & Final Concept Check', category: 'Practice', weight: 1.2, order: 14, slotIndex: 15, done: false },
+
+        // --- PARALLEL COMPUTER ARCHITECTURE (Slots 0..19) ---
+        // Slot 4: Thu Block 2
+        { id: 'pca-8', subject: 'PCA', title: 'Ch. 8: OpenMP: Race Conditions', category: 'New', weight: 1.1, order: 1, slotIndex: 4, done: false },
+        { id: 'pca-9', subject: 'PCA', title: 'Ch. 9: OpenMP: Data-Sharing Rules', category: 'New', weight: 1.1, order: 2, slotIndex: 4, done: false },
+        { id: 'pca-10', subject: 'PCA', title: 'Ch. 10: OpenMP: Loop Scheduling', category: 'New', weight: 1.1, order: 3, slotIndex: 4, done: false },
+        // Slot 7: Fri Block 2
+        { id: 'pca-11', subject: 'PCA', title: 'Ch. 11: Amdahl\'s Law & Efficiency', category: 'New', weight: 1.4, order: 4, slotIndex: 7, done: false },
+        { id: 'pca-12', subject: 'PCA', title: 'Ch. 12: Matrix Multiplication', category: 'New', weight: 1.4, order: 5, slotIndex: 7, done: false },
+        // Slot 16: Tue Block 3 (Post-KRR Exam)
+        { id: 'pca-13', subject: 'PCA', title: 'Ch. 13: GPU Programming: CUDA', category: 'New', weight: 1.5, order: 6, slotIndex: 16, done: false },
+        { id: 'pca-14', subject: 'PCA', title: 'Ch. 14: Quantum Future', category: 'New', weight: 0.7, order: 7, slotIndex: 16, done: false },
+        // Slot 17: Wed Block 1 (Midterm Revision)
+        { id: 'pca-1', subject: 'PCA', title: 'Ch. 1: Why Parallel Computing', category: 'Revision', weight: 0.3, order: 8, slotIndex: 17, done: false },
+        { id: 'pca-2', subject: 'PCA', title: 'Ch. 2: Multi-Core Processors', category: 'Revision', weight: 0.4, order: 9, slotIndex: 17, done: false },
+        { id: 'pca-3', subject: 'PCA', title: 'Ch. 3: Intro to Parallel Computer', category: 'Revision', weight: 0.4, order: 10, slotIndex: 17, done: false },
+        { id: 'pca-4', subject: 'PCA', title: 'Ch. 4: Von Neumann & Flynn\'s Classification', category: 'Revision', weight: 0.5, order: 11, slotIndex: 17, done: false },
+        { id: 'pca-5', subject: 'PCA', title: 'Ch. 5: Parallel Programming: Pthreads', category: 'Revision', weight: 0.6, order: 12, slotIndex: 17, done: false },
+        { id: 'pca-6', subject: 'PCA', title: 'Ch. 6: OpenMP (Part A)', category: 'Revision', weight: 0.5, order: 13, slotIndex: 17, done: false },
+        { id: 'pca-7', subject: 'PCA', title: 'Ch. 7: OpenMP (Part B)', category: 'Revision', weight: 0.5, order: 14, slotIndex: 17, done: false },
+        // Slots 18, 19: Wed Practice & Review
+        { id: 'pca-p1', subject: 'PCA', title: 'Code Tracing, Amdahl\'s Law & CUDA Drills', category: 'Practice', weight: 2.0, order: 15, slotIndex: 18, done: false },
+        { id: 'pca-p2', subject: 'PCA', title: 'Final Recap: OpenMP Rules & Formulas', category: 'Practice', weight: 1.2, order: 16, slotIndex: 19, done: false },
+      ];
+    }
+
+    // Application State
+    let state = {
+      items: createInitialItems(),
+      customSubjects: {},
+      skippedSlots: [], // Array of slot indices marked as missed/passed
+      currentView: 'schedule',
+      lastRescheduleInfo: null,
+    };
+
+    let historyStack = []; // For Undo support
+    let isProgressOpen = false; // Keeps the subject progress drawer collapsed by default
+    let isAddingNewCourse = false;
+
+    /**
+     * Toggles the collapsible subject progress panel in the sticky header.
+     */
+    function toggleProgressPanel() {
+      isProgressOpen = !isProgressOpen;
+      const panel = document.getElementById('progress-summary');
+      const chevron = document.getElementById('progress-chevron');
+      const btn = document.getElementById('btn-progress');
+
+      if (isProgressOpen) {
+        panel.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        btn.setAttribute('aria-expanded', 'true');
+      } else {
+        panel.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * CLOUD PERSISTENCE & HISTORY
+     * ============================================================================
+     */
+
+    function setSyncStatus(status, label) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-label');
+      if (!dot || !text) return;
+
+      text.textContent = label;
+      const dotStyles = {
+        synced: 'w-1.5 h-1.5 rounded-full bg-emerald-400',
+        saving: 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse',
+        error: 'w-1.5 h-1.5 rounded-full bg-rose-400',
+        connecting: 'w-1.5 h-1.5 rounded-full bg-zinc-500 animate-pulse',
+      };
+      dot.className = dotStyles[status] || dotStyles.connecting;
+    }
+
+    function getUserScheduleDocRef() {
+      if (!db || !currentUser) return null;
+      if (activeSyncCode) {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'schedules', activeSyncCode);
+      }
+      return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'schedule_data', 'main');
+    }
+
+    function subscribeToSchedule() {
+      const docRef = getUserScheduleDocRef();
+      if (!docRef) return;
+
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      setSyncStatus('connecting', 'Syncing...');
+
+      // Subscribe to real-time updates for this schedule
+      unsubscribeSnapshot = onSnapshot(
+        docRef,
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            if (data && Array.isArray(data.items) && data.items.length > 0) {
+              state = {
+                items: data.items,
+                customSubjects: data.customSubjects && typeof data.customSubjects === 'object' ? data.customSubjects : {},
+                skippedSlots: Array.isArray(data.skippedSlots) ? data.skippedSlots : [],
+                currentView: data.currentView || 'schedule',
+                lastRescheduleInfo: data.lastRescheduleInfo || null,
+              };
+              render();
+            }
+          }
+          setSyncStatus('synced', activeSyncCode ? `Saved (${activeSyncCode})` : 'Saved');
+        },
+        (error) => {
+          console.error('Cloud sync listener error:', error);
+          setSyncStatus('error', 'Sync Error');
+          showToast('Could not sync with cloud storage.', 'warn');
+        }
+      );
+    }
+
+    function openSyncModal() {
+      const input = document.getElementById('input-sync-code');
+      const hint = document.getElementById('sync-modal-hint');
+      if (input) input.value = activeSyncCode;
+      if (hint) {
+        hint.textContent = db
+          ? activeSyncCode
+            ? `Currently synced to code: "${activeSyncCode}".`
+            : 'Currently using your default private session.'
+          : 'Add your Firebase config to GITHUB_FIREBASE_CONFIG in index.html to enable cloud sync on GitHub Pages.';
+      }
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+
+    function applySyncCode(event) {
+      event.preventDefault();
+      const raw = document.getElementById('input-sync-code').value.trim();
+      const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+      activeSyncCode = cleaned;
+      closeSyncModal();
+
+      if (!db || !currentUser) {
+        showToast('Cloud sync is offline. Paste your Firebase config in index.html first.', 'warn');
+        return;
+      }
+
+      subscribeToSchedule();
+      showToast(
+        activeSyncCode ? `Switched to Sync Code "${activeSyncCode}".` : 'Switched back to default session.',
+        'success'
+      );
+    }
+
+    async function initCloudSync() {
+      setSyncStatus('connecting', 'Syncing...');
+      try {
+        let firebaseConfig = null;
+
+        // 1. Prefer built-in preview environment config when available
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = JSON.parse(__firebase_config);
+        } else if (
+          GITHUB_FIREBASE_CONFIG &&
+          GITHUB_FIREBASE_CONFIG.apiKey &&
+          GITHUB_FIREBASE_CONFIG.apiKey !== 'PASTE_YOUR_API_KEY'
+        ) {
+          // 2. Fallback to user's own Firebase config when hosted on GitHub Pages
+          firebaseConfig = GITHUB_FIREBASE_CONFIG;
+        } else {
+          setSyncStatus('error', 'Setup Cloud');
+          return;
+        }
+
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Authenticate FIRST before any database operations
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          setSyncStatus('error', 'Auth Error');
+          return;
+        }
+
+        subscribeToSchedule();
+      } catch (e) {
+        console.error('Failed to initialize cloud sync:', e);
+        setSyncStatus('error', 'Offline');
+      }
+    }
+
+    async function saveState() {
+      if (!currentUser || !db) return;
+      const docRef = getUserScheduleDocRef();
+      if (!docRef) return;
+
+      setSyncStatus('saving', 'Saving...');
+      try {
+        await setDoc(docRef, {
+          items: state.items,
+          customSubjects: state.customSubjects || {},
+          skippedSlots: state.skippedSlots,
+          currentView: state.currentView,
+          lastRescheduleInfo: state.lastRescheduleInfo,
+          updatedAt: Date.now(),
+        });
+        setSyncStatus('synced', 'Saved');
+      } catch (e) {
+        console.error('Failed to save state to cloud:', e);
+        setSyncStatus('error', 'Save Failed');
+        showToast('Failed to save progress to cloud.', 'warn');
+      }
+    }
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify(state));
+      if (historyStack.length > 20) historyStack.shift();
+      updateUndoButton();
+    }
+
+    function undoLastAction() {
+      if (historyStack.length === 0) return;
+      const prev = historyStack.pop();
+      state = JSON.parse(prev);
+      saveState();
+      updateUndoButton();
+      render();
+      showToast('Reverted last change.', 'info');
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btn-undo');
+      if (btn) btn.disabled = historyStack.length === 0;
+    }
+
+    /**
+     * ============================================================================
+     * ADAPTIVE RESCHEDULING ENGINE
+     * ============================================================================
+     * When the user marks a block as "Didn't Finish / Missed", we:
+     * 1. Mark that slot as closed/skipped so nothing gets scheduled into the past.
+     * 2. Keep all completed items frozen where they were finished.
+     * 3. Gather all UNCOMPLETED items from the missed slot AND all future slots.
+     * 4. Re-distribute them across the remaining available slots strictly BEFORE
+     *    each subject's exam deadline, balancing workload and preserving order
+     *    (New -> Revision -> Practice).
+     */
+
+    function handleMissedSlot(slotIndex) {
+      const slotItems = state.items.filter(item => item.slotIndex === slotIndex && !item.done);
+      if (slotItems.length === 0) {
+        showToast('Everything in this block is already checked off!', 'info');
+        return;
+      }
+
+      pushHistory();
+
+      // Mark this slot as skipped so future items don't land here
+      if (!state.skippedSlots.includes(slotIndex)) {
+        state.skippedSlots.push(slotIndex);
+      }
+
+      const result = runAdaptiveRescheduler(slotIndex);
+      saveState();
+      render();
+
+      if (result.crunchSubjects.length > 0) {
+        showToast(
+          `Rescheduled ${result.movedCount} item(s). Tight timeline for ${result.crunchSubjects.join(', ')} — blocks have been combined before the exam.`,
+          'warn'
+        );
+      } else {
+        showToast(`Rescheduled ${result.movedCount} unfinished item(s) across your remaining blocks!`, 'success');
+      }
+    }
+
+    function restoreSkippedSlot(slotIndex) {
+      pushHistory();
+      state.skippedSlots = state.skippedSlots.filter(idx => idx !== slotIndex);
+      runAdaptiveRescheduler(-1);
+      saveState();
+      render();
+      showToast('Slot reopened and schedule re-balanced!', 'success');
+    }
+
+    function runAdaptiveRescheduler(triggerSlotIndex) {
+      // 1. Identify all available study slot indices (0..19) that are NOT skipped
+      //    and are NOT strictly before a skipped slot that had items moved forward.
+      //    Actually, to keep earlier untouched slots intact, we only re-pack slots >= minAffectedSlot
+      //    or any non-skipped slot that still has capacity.
+      const allStudySlots = Array.from({ length: 20 }, (_, i) => i);
+      const openSlots = allStudySlots.filter(idx => !state.skippedSlots.includes(idx));
+
+      // Items that are NOT done AND either:
+      // - were in a skipped slot, OR
+      // - are in a slot > triggerSlotIndex (so we can smoothly ripple-shift everything forward)
+      const itemsToSchedule = state.items.filter(item => {
+        if (item.done) return false;
+        if (state.skippedSlots.includes(item.slotIndex)) return true;
+        if (triggerSlotIndex >= 0 && item.slotIndex > triggerSlotIndex) return true;
+        if (triggerSlotIndex === -1) return true; // full rebalance
+        return false;
+      });
+
+      const movedCount = state.items.filter(
+        item => !item.done && item.slotIndex === triggerSlotIndex
+      ).length;
+
+      // Available slots for rescheduling: open slots strictly after triggerSlotIndex (or all open slots if rebalancing)
+      const candidateSlots = openSlots.filter(idx =>
+        triggerSlotIndex >= 0 ? idx > triggerSlotIndex : true
+      );
+
+      // Helper to distribute a list of items evenly into a target list of slot indices
+      function distributeIntoSlots(items, targetSlots) {
+        if (items.length === 0 || targetSlots.length === 0) return false;
+        // Sort items by natural study order (New -> Revision -> Practice)
+        const sorted = [...items].sort((a, b) => a.order - b.order);
+
+        const totalWeight = sorted.reduce((acc, it) => acc + it.weight, 0);
+        const targetPerSlot = totalWeight / targetSlots.length;
+
+        let currentSlotPtr = 0;
+        let currentSlotWeight = 0;
+
+        sorted.forEach((item, i) => {
+          const remainingItems = sorted.length - i;
+          const remainingSlots = targetSlots.length - currentSlotPtr;
+
+          // Advance to next slot if current slot reached target weight AND we have slots left
+          if (
+            currentSlotWeight > 0 &&
+            currentSlotPtr < targetSlots.length - 1 &&
+            (currentSlotWeight + item.weight * 0.5 > targetPerSlot || remainingItems <= remainingSlots - 1)
+          ) {
+            currentSlotPtr++;
+            currentSlotWeight = 0;
+          }
+
+          item.slotIndex = targetSlots[currentSlotPtr];
+          currentSlotWeight += item.weight;
+        });
+
+        // Crunch check: average weight per slot > 3.4 indicates a heavy/crunch block
+        return targetPerSlot > 3.4;
+      }
+
+      // Split items by subject
+      const dlItems = itemsToSchedule.filter(i => i.subject === 'DL');
+      const krrItems = itemsToSchedule.filter(i => i.subject === 'KRR');
+      const pcaItems = itemsToSchedule.filter(i => i.subject === 'PCA');
+
+      // Partition candidate slots into the 3 exam phases:
+      // Phase 1: Slots 0..11 (Before DL Exam on Sun Dec 27)
+      // Phase 2: Slots 12..15 (After DL Exam, Before KRR Exam on Tue Dec 29)
+      // Phase 3: Slots 16..19 (After KRR Exam, Before PCA Exam on Thu Dec 31)
+      const phase1Slots = candidateSlots.filter(s => s <= 11);
+      const phase2Slots = candidateSlots.filter(s => s >= 12 && s <= 15);
+      const phase3Slots = candidateSlots.filter(s => s >= 16 && s <= 19);
+
+      const crunchSubjects = [];
+
+      // --- ALLOCATE PHASE 1 (Before DL Exam) ---
+      // Determine how many Phase 1 slots DL needs.
+      // Ideal load is ~2.5-3.0 weight per slot. Reserve Sat Dec 26 (slots 9,10,11) primarily for DL if needed.
+      const dlTotalWeight = dlItems.reduce((s, i) => s + i.weight, 0);
+      const krrTotalWeight = krrItems.reduce((s, i) => s + i.weight, 0);
+      const pcaTotalWeight = pcaItems.reduce((s, i) => s + i.weight, 0);
+
+      let dlSlotCount = 0;
+      if (dlItems.length > 0 && phase1Slots.length > 0) {
+        // Reserve enough slots for DL so it doesn't overflow, while leaving some early slots for KRR/PCA if possible
+        const idealDlSlots = Math.ceil(dlTotalWeight / 2.6);
+        // Always give DL at least the last slots before Sunday, capped at all phase1Slots
+        dlSlotCount = Math.min(phase1Slots.length, Math.max(1, idealDlSlots));
+      }
+
+      // Pick which Phase 1 slots go to DL vs KRR/PCA:
+      // Keep the final slots of Phase 1 (Sat Dec 26) for DL, and interleave earlier slots for variety
+      let p1Remaining = [...phase1Slots];
+      const dlAssignedSlots = [];
+
+      // Always allocate from the back of Phase 1 for DL's final review, and spread remaining DL slots
+      if (dlSlotCount === p1Remaining.length) {
+        dlAssignedSlots.push(...p1Remaining);
+        p1Remaining = [];
+      } else if (dlSlotCount > 0) {
+        // Give Sat slots (9, 10, 11) to DL first if available
+        const satSlots = p1Remaining.filter(s => s >= 9);
+        const preSatSlots = p1Remaining.filter(s => s < 9);
+
+        for (const s of satSlots) {
+          if (dlAssignedSlots.length < dlSlotCount) {
+            dlAssignedSlots.push(s);
+          }
+        }
+        // Pick evenly from preSatSlots for remaining DL slots
+        const neededPreSat = dlSlotCount - dlAssignedSlots.length;
+        if (neededPreSat > 0 && preSatSlots.length > 0) {
+          const step = preSatSlots.length / neededPreSat;
+          for (let k = 0; k < neededPreSat; k++) {
+            const pickIdx = Math.min(preSatSlots.length - 1, Math.floor(k * step));
+            const picked = preSatSlots[pickIdx];
+            if (!dlAssignedSlots.includes(picked)) {
+              dlAssignedSlots.push(picked);
+            }
+          }
+          // Fill any tie-break shortfall
+          for (const s of preSatSlots) {
+            if (dlAssignedSlots.length < dlSlotCount && !dlAssignedSlots.includes(s)) {
+              dlAssignedSlots.push(s);
+            }
+          }
+        }
+
+        dlAssignedSlots.sort((a, b) => a - b);
+        p1Remaining = p1Remaining.filter(s => !dlAssignedSlots.includes(s));
+      }
+
+      if (dlItems.length > 0) {
+        if (dlAssignedSlots.length === 0) {
+          // Extreme edge case: user skipped every single slot before DL exam; put in last DL slot (11)
+          dlItems.forEach(i => (i.slotIndex = 11));
+          crunchSubjects.push('DL');
+        } else {
+          const isCrunch = distributeIntoSlots(dlItems, dlAssignedSlots);
+          if (isCrunch) crunchSubjects.push('DL');
+        }
+      }
+
+      // --- ALLOCATE KRR (Remaining Phase 1 + Phase 2) ---
+      // Split p1Remaining between KRR and PCA (preferring KRR slightly since KRR exam is earlier)
+      const krrEarlySlots = [];
+      const pcaEarlySlots = [];
+      p1Remaining.forEach((slot, idx) => {
+        if (krrItems.length > 0 && (idx % 2 === 0 || pcaItems.length === 0)) {
+          krrEarlySlots.push(slot);
+        } else if (pcaItems.length > 0) {
+          pcaEarlySlots.push(slot);
+        } else {
+          krrEarlySlots.push(slot);
+        }
+      });
+
+      const krrSlots = [...krrEarlySlots, ...phase2Slots].sort((a, b) => a - b);
+      if (krrItems.length > 0) {
+        if (krrSlots.length === 0) {
+          krrItems.forEach(i => (i.slotIndex = 15));
+          crunchSubjects.push('KRR');
+        } else {
+          const isCrunch = distributeIntoSlots(krrItems, krrSlots);
+          if (isCrunch) crunchSubjects.push('KRR');
+        }
+      }
+
+      // --- ALLOCATE PCA (PCA Early Slots + Phase 3, plus any unused Phase 2 slots if KRR is already 100% done) ---
+      const unusedPhase2 = krrItems.length === 0 ? phase2Slots : [];
+      const pcaSlots = [...pcaEarlySlots, ...unusedPhase2, ...phase3Slots].sort((a, b) => a - b);
+      if (pcaItems.length > 0) {
+        if (pcaSlots.length === 0) {
+          pcaItems.forEach(i => (i.slotIndex = 19));
+          crunchSubjects.push('PCA');
+        } else {
+          const isCrunch = distributeIntoSlots(pcaItems, pcaSlots);
+          if (isCrunch) crunchSubjects.push('PCA');
+        }
+      }
+
+      // --- ALLOCATE ANY CUSTOM COURSES ---
+      const allSubjects = getAllSubjects();
+      const customKeys = Object.keys(state.customSubjects || {});
+      customKeys.forEach(key => {
+        const customItems = itemsToSchedule.filter(i => i.subject === key);
+        if (customItems.length === 0) return;
+        const subj = allSubjects[key];
+        const validSlots = candidateSlots.filter(s => s <= subj.deadlineSlot);
+        if (validSlots.length === 0) {
+          customItems.forEach(i => (i.slotIndex = Math.max(0, Math.min(19, subj.deadlineSlot))));
+          crunchSubjects.push(subj.short);
+        } else {
+          // Place each custom item into the least-loaded valid slot before its exam
+          customItems
+            .sort((a, b) => a.order - b.order)
+            .forEach(item => {
+              let bestSlot = validSlots[0];
+              let bestLoad = Infinity;
+              validSlots.forEach(slotIdx => {
+                const load = state.items
+                  .filter(i => !i.done && i.id !== item.id && i.slotIndex === slotIdx)
+                  .reduce((sum, i) => sum + i.weight, 0);
+                if (load < bestLoad) {
+                  bestLoad = load;
+                  bestSlot = slotIdx;
+                }
+              });
+              item.slotIndex = bestSlot;
+            });
+        }
+      });
+
+      state.lastRescheduleInfo = {
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        crunchSubjects,
+        skippedCount: state.skippedSlots.length,
+      };
+
+      return { movedCount, crunchSubjects };
+    }
+
+    /**
+     * ============================================================================
+     * ADD CHAPTER & NEW COURSE LOGIC (SMART SLOT PLACEMENT)
+     * ============================================================================
+     */
+
+    function getSlotMeta(slotIndex) {
+      for (const day of INITIAL_DAYS) {
+        for (const slot of day.slots) {
+          if (slot.index === slotIndex) {
+            return { dayLabel: day.label, slotLabel: slot.label, time: slot.time };
+          }
+        }
+      }
+      return { dayLabel: 'Schedule', slotLabel: `Slot ${slotIndex + 1}`, time: '' };
+    }
+
+    function computeDeadlineSlotFromDate(dateStr) {
+      // Map an exam date (YYYY-MM-DD) to the last study slot strictly before that day
+      if (!dateStr) return 19;
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return 19;
+      const [, month, day] = parts;
+
+      // Reference window: Dec 23 – Dec 31
+      if (month === 12) {
+        if (day <= 23) return 0;
+        if (day === 24) return 2;
+        if (day === 25) return 5;
+        if (day === 26) return 8;
+        if (day === 27) return 11;
+        if (day === 28) return 12;
+        if (day === 29) return 15;
+        if (day === 30) return 16;
+        return 19; // Dec 31+
+      }
+      // Dates in January (after Dec 31) can use any slot up to 19
+      return month < 12 ? 19 : 19;
+    }
+
+    function formatShortExamDate(dateStr) {
+      if (!dateStr) return 'TBD';
+      const [year, month, day] = dateStr.split('-').map(Number);
+      const d = new Date(year, month - 1, day);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    /**
+     * Scores all open study slots before the course's exam deadline and returns
+     * the single best slot index for the newly added chapter.
+     */
+    function findBestSlotForChapter(subjectKey, category) {
+      const allSubjects = getAllSubjects();
+      const subj = allSubjects[subjectKey];
+      const deadline = subj ? subj.deadlineSlot : 19;
+
+      const allStudySlots = Array.from({ length: 20 }, (_, i) => i);
+      const openSlots = allStudySlots.filter(
+        idx => idx <= deadline && !state.skippedSlots.includes(idx)
+      );
+
+      if (openSlots.length === 0) {
+        return Math.max(0, Math.min(19, deadline));
+      }
+
+      const dlUnfinished = state.items.some(i => i.subject === 'DL' && !i.done);
+
+      let bestSlot = openSlots[0];
+      let bestScore = -Infinity;
+
+      openSlots.forEach(slotIdx => {
+        const slotItems = state.items.filter(i => i.slotIndex === slotIdx && !i.done);
+        const currentLoad = slotItems.reduce((sum, i) => sum + i.weight, 0);
+        const hasSameSubject = slotItems.some(i => i.subject === subjectKey);
+        const isEmpty = slotItems.length === 0;
+
+        // Base score strongly favors lighter slots
+        let score = 10 - currentLoad * 2.5;
+
+        // Bonus for free/buffer slots
+        if (isEmpty) score += 2.2;
+
+        // Bonus for grouping with the same subject if the block isn't already heavy
+        if (hasSameSubject && currentLoad < 2.6) score += 2.0;
+
+        // Keep Sat Dec 26 (slots 9-11) protected for DL if DL still has unfinished work
+        if (subjectKey !== 'DL' && dlUnfinished && slotIdx >= 9 && slotIdx <= 11) {
+          score -= 3.5;
+        }
+
+        // Category timing preference relative to the deadline
+        const progressRatio = deadline > 0 ? slotIdx / deadline : 0;
+        if (category === 'New') {
+          // Prefer earlier slots so new material is learned well before the exam
+          score += (1 - progressRatio) * 1.4;
+        } else if (category === 'Practice') {
+          // Prefer slots closer to the exam
+          score += progressRatio * 1.6;
+        } else if (category === 'Revision') {
+          // Slight preference for mid-to-late slots
+          score += (1 - Math.abs(progressRatio - 0.65)) * 1.2;
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestSlot = slotIdx;
+        }
+      });
+
+      return bestSlot;
+    }
+
+    function populateCourseDropdown(selectedKey = null) {
+      const select = document.getElementById('input-course-select');
+      if (!select) return;
+      const allSubjects = getAllSubjects();
+      select.innerHTML = Object.values(allSubjects)
+        .map(s => `<option value="${s.id}">${s.name} (${s.short}) — Exam: ${s.examDate}</option>`)
+        .join('');
+      if (selectedKey && allSubjects[selectedKey]) {
+        select.value = selectedKey;
+      }
+    }
+
+    function openAddModal() {
+      isAddingNewCourse = false;
+      document.getElementById('new-course-fields').classList.add('hidden');
+      document.getElementById('input-course-select').disabled = false;
+      document.getElementById('input-course-select').classList.remove('opacity-50');
+      document.getElementById('btn-toggle-new-course').textContent = '+ New Course';
+      document.getElementById('add-chapter-form').reset();
+      populateCourseDropdown();
+      document.getElementById('add-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('input-chapter-title')?.focus(), 50);
+    }
+
+    function closeAddModal() {
+      document.getElementById('add-modal').classList.add('hidden');
+    }
+
+    function toggleNewCourseFields() {
+      isAddingNewCourse = !isAddingNewCourse;
+      const box = document.getElementById('new-course-fields');
+      const select = document.getElementById('input-course-select');
+      const btn = document.getElementById('btn-toggle-new-course');
+
+      if (isAddingNewCourse) {
+        box.classList.remove('hidden');
+        select.disabled = true;
+        select.classList.add('opacity-50');
+        btn.textContent = 'Use Existing Course';
+        document.getElementById('input-new-course-name')?.focus();
+      } else {
+        box.classList.add('hidden');
+        select.disabled = false;
+        select.classList.remove('opacity-50');
+        btn.textContent = '+ New Course';
+      }
+    }
+
+    function handleAddChapterSubmit(event) {
+      event.preventDefault();
+      const titleInput = document.getElementById('input-chapter-title');
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      const categoryEl = document.querySelector('input[name="chapter-category"]:checked');
+      const category = categoryEl ? categoryEl.value : 'New';
+
+      let subjectKey = document.getElementById('input-course-select').value;
+
+      pushHistory();
+
+      if (isAddingNewCourse) {
+        const courseName = document.getElementById('input-new-course-name').value.trim();
+        const shortInput = document.getElementById('input-new-course-short').value.trim().toUpperCase();
+        const examDateStr = document.getElementById('input-new-course-date').value;
+
+        if (!courseName) {
+          showToast('Please enter a name for the new course.', 'warn');
+          historyStack.pop();
+          updateUndoButton();
+          return;
+        }
+        if (!examDateStr) {
+          showToast('Please choose the Final Exam date for the new course.', 'warn');
+          historyStack.pop();
+          updateUndoButton();
+          return;
+        }
+
+        // Generate a clean short code if left empty
+        const autoShort =
+          shortInput ||
+          courseName
+            .split(/\s+/)
+            .map(w => w[0])
+            .join('')
+            .toUpperCase()
+            .slice(0, 4) ||
+          'NEW';
+
+        const existingKeys = Object.keys(getAllSubjects());
+        let uniqueId = autoShort.replace(/[^A-Z0-9]/g, '') || 'COURSE';
+        let suffix = 2;
+        while (existingKeys.includes(uniqueId)) {
+          uniqueId = `${autoShort}${suffix++}`;
+        }
+
+        const customCount = Object.keys(state.customSubjects || {}).length;
+        const colorTheme = CUSTOM_COLOR_PALETTE[customCount % CUSTOM_COLOR_PALETTE.length];
+
+        if (!state.customSubjects) state.customSubjects = {};
+        state.customSubjects[uniqueId] = {
+          id: uniqueId,
+          name: courseName,
+          short: autoShort,
+          examDate: formatShortExamDate(examDateStr),
+          examIso: examDateStr,
+          deadlineSlot: computeDeadlineSlotFromDate(examDateStr),
+          color: colorTheme,
+        };
+        subjectKey = uniqueId;
+      }
+
+      const bestSlot = findBestSlotForChapter(subjectKey, category);
+      const subjectItems = state.items.filter(i => i.subject === subjectKey);
+      const maxOrder = subjectItems.reduce((max, i) => Math.max(max, i.order || 0), 0);
+      const defaultWeight = category === 'Revision' ? 0.7 : category === 'Practice' ? 1.5 : 1.2;
+
+      const newItem = {
+        id: `${subjectKey.toLowerCase()}-${Date.now()}`,
+        subject: subjectKey,
+        title,
+        category,
+        weight: defaultWeight,
+        order: maxOrder + 1,
+        slotIndex: bestSlot,
+        done: false,
+      };
+
+      state.items.push(newItem);
+      saveState();
+      closeAddModal();
+      render();
+
+      const slotMeta = getSlotMeta(bestSlot);
+      showToast(`Added "${title}" to ${slotMeta.dayLabel} · ${slotMeta.slotLabel}!`, 'success');
+    }
+
+    /**
+     * ============================================================================
+     * USER INTERACTIONS (CHECK / UNCHECK / COMPLETE BLOCK)
+     * ============================================================================
+     */
+
+    function toggleItem(itemId) {
+      pushHistory();
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+      render();
+    }
+
+    function toggleEntireSlot(slotIndex) {
+      pushHistory();
+      const slotItems = state.items.filter(i => i.slotIndex === slotIndex);
+      if (slotItems.length === 0) return;
+      const allDone = slotItems.every(i => i.done);
+      slotItems.forEach(i => (i.done = !allDone));
+      saveState();
+      render();
+      if (!allDone) {
+        showToast('Block completed! Nice work.', 'success');
+      }
+    }
+
+    function switchView(viewName) {
+      state.currentView = viewName;
+      saveState();
+      render();
+    }
+
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+
+    function confirmReset() {
+      pushHistory();
+      state = {
+        items: createInitialItems(),
+        customSubjects: {},
+        skippedSlots: [],
+        currentView: state.currentView,
+        lastRescheduleInfo: null,
+      };
+      saveState();
+      closeResetModal();
+      render();
+      showToast('Schedule reset to original night-owl plan.', 'info');
+    }
+
+    /**
+     * Copies a clean text summary of finished & remaining chapters so the user
+     * can also paste it into chat anytime for extra coaching or quizzes.
+     */
+    function copyStatusSummary() {
+      const allSubjects = getAllSubjects();
+      const lines = ['📚 Finals Progress Update:'];
+      Object.keys(allSubjects).forEach(subj => {
+        const subItems = state.items.filter(i => i.subject === subj);
+        const done = subItems.filter(i => i.done).length;
+        const remaining = subItems.filter(i => !i.done).map(i => i.title);
+        lines.push(`\n${allSubjects[subj].name} (${done}/${subItems.length} done):`);
+        if (remaining.length === 0) {
+          lines.push('  ✅ All chapters completed!');
+        } else {
+          lines.push('  Remaining: ' + remaining.join(', '));
+        }
+      });
+
+      const text = lines.join('\n');
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Progress summary copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Could not copy automatically.', 'warn');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    /**
+     * ============================================================================
+     * RENDERING FUNCTIONS
+     * ============================================================================
+     */
+
+    function render() {
+      renderProgressSummary();
+      renderSubjectLegend();
+      renderViewTabs();
+      renderStatusBanner();
+      if (state.currentView === 'schedule') {
+        document.getElementById('view-schedule').classList.remove('hidden');
+        document.getElementById('view-checklist').classList.add('hidden');
+        renderScheduleView();
+      } else {
+        document.getElementById('view-schedule').classList.add('hidden');
+        document.getElementById('view-checklist').classList.remove('hidden');
+        renderChecklistView();
+      }
+    }
+
+    function renderViewTabs() {
+      const schedBtn = document.getElementById('tab-schedule');
+      const listBtn = document.getElementById('tab-checklist');
+      if (!schedBtn || !listBtn) return;
+
+      if (state.currentView === 'schedule') {
+        schedBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm';
+        listBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200';
+      } else {
+        listBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm';
+        schedBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200';
+      }
+    }
+
+    function renderSubjectLegend() {
+      const container = document.getElementById('subject-legend');
+      if (!container) return;
+      const allSubjects = getAllSubjects();
+      container.innerHTML = Object.values(allSubjects)
+        .map(
+          subj => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900/80 border border-zinc-800">
+              <span class="w-2 h-2 rounded-full ${subj.color.dot}"></span> ${subj.short} (${subj.examDate})
+            </span>
+          `
+        )
+        .join('');
+    }
+
+    function renderProgressSummary() {
+      const totalItems = state.items.length;
+      const totalDone = state.items.filter(i => i.done).length;
+      const overallPct = totalItems ? Math.round((totalDone / totalItems) * 100) : 0;
+      const pill = document.getElementById('overall-pct-pill');
+      if (pill) pill.textContent = `${overallPct}%`;
+
+      const allSubjects = getAllSubjects();
+      const container = document.getElementById('progress-summary');
+      container.innerHTML = Object.keys(allSubjects)
+        .map(key => {
+          const subj = allSubjects[key];
+          const items = state.items.filter(i => i.subject === key);
+          const doneCount = items.filter(i => i.done).length;
+          const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+
+          return `
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-semibold text-zinc-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${subj.color.dot}"></span>
+                  ${subj.short}
+                  <span class="text-[11px] font-normal text-zinc-500">· ${subj.examDate}</span>
+                </span>
+                <span class="font-semibold ${subj.color.accentText}">${pct}% <span class="text-zinc-500 font-normal">(${doneCount}/${items.length})</span></span>
+              </div>
+              <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                <div class="h-full ${subj.color.bar} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderStatusBanner() {
+      const banner = document.getElementById('status-banner');
+      const info = state.lastRescheduleInfo;
+
+      if (!info || info.skippedCount === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      banner.classList.remove('hidden');
+      if (info.crunchSubjects && info.crunchSubjects.length > 0) {
+        banner.className =
+          'mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3 bg-amber-950/30 border-amber-500/30 text-amber-200';
+        banner.innerHTML = `
+          <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+          <div>
+            <p class="font-semibold text-amber-300">Schedule Adapted (Crunch Mode Active for ${info.crunchSubjects.join(', ')})</p>
+            <p class="text-amber-200/80 mt-0.5">You have ${info.skippedCount} skipped block(s). Remaining chapters were compressed into your remaining slots before each exam so nothing gets missed.</p>
+          </div>
+        `;
+      } else {
+        banner.className =
+          'mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3 bg-indigo-950/30 border-indigo-500/30 text-indigo-200';
+        banner.innerHTML = `
+          <svg class="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <div>
+            <p class="font-semibold text-indigo-300">Auto-Rescheduled at ${info.timestamp}</p>
+            <p class="text-indigo-200/80 mt-0.5">Adjusted around ${info.skippedCount} missed block(s). All remaining chapters still fit comfortably before your finals.</p>
+          </div>
+        `;
+      }
+    }
+
+    function renderScheduleView() {
+      const allSubjects = getAllSubjects();
+      const container = document.getElementById('view-schedule');
+      container.innerHTML = INITIAL_DAYS.map(day => {
+        const isExamDay = Boolean(day.examSubject);
+        const dayHeaderAccent = isExamDay
+          ? allSubjects[day.examSubject].color.badge
+          : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/80';
+
+        // Check if any custom course has its Final Exam on this day
+        const customExamsToday = Object.values(state.customSubjects || {}).filter(
+          s => s.examIso && s.examIso.endsWith(day.iso)
+        );
+
+        const slotsHtml = day.slots
+          .map(slot => {
+            // Fixed Exam Slot
+            if (slot.type === 'exam') {
+              const subj = allSubjects[slot.subject];
+              return `
+                <div class="rounded-xl p-4 border ${subj.color.border} bg-zinc-900/60 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${subj.color.badge}">EXAM</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">${slot.time}</h3>
+                    <p class="text-xs text-zinc-400 mt-1">Focus, stay calm, and trust your prep.</p>
+                  </div>
+                </div>
+              `;
+            }
+
+            // Fixed Rest / Done Slot
+            if (slot.type === 'rest') {
+              return `
+                <div class="rounded-xl p-4 border border-zinc-800/70 bg-zinc-900/30 flex flex-col justify-center">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">${slot.label}</span>
+                  <h3 class="text-sm font-semibold text-zinc-300 mt-1">${slot.time}</h3>
+                  <p class="text-xs text-zinc-500 mt-1">Recharge before switching gears.</p>
+                </div>
+              `;
+            }
+
+            // Study Slot
+            const isSkipped = state.skippedSlots.includes(slot.index);
+            const slotItems = state.items
+              .filter(i => i.slotIndex === slot.index)
+              .sort((a, b) => a.order - b.order);
+
+            const doneCount = slotItems.filter(i => i.done).length;
+            const totalCount = slotItems.length;
+            const allDone = totalCount > 0 && doneCount === totalCount;
+            const totalWeight = slotItems.filter(i => !i.done).reduce((s, i) => s + i.weight, 0);
+            const isHeavy = totalWeight > 3.4;
+
+            // Determine primary subject(s) in this slot
+            const uniqueSubjects = [...new Set(slotItems.map(i => i.subject))];
+
+            if (isSkipped) {
+              // Show skipped card (plus any items that were already checked before skipping)
+              return `
+                <div class="rounded-xl p-4 border border-dashed border-zinc-800 bg-zinc-950/60 flex flex-col justify-between opacity-75">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                      <span class="text-xs font-semibold text-zinc-500">${slot.label}</span>
+                      <span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 font-medium">Skipped / Shifted</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500 mb-3">${slot.time}</p>
+                    ${
+                      slotItems.length > 0
+                        ? `<p class="text-xs text-zinc-400 mb-2">${doneCount} item(s) completed here before rescheduling.</p>`
+                        : `<p class="text-xs text-zinc-500">Unfinished tasks were moved to later slots.</p>`
+                    }
+                  </div>
+                  <button onclick="restoreSkippedSlot(${slot.index})"
+                    class="mt-3 w-full py-1.5 px-3 rounded-lg text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition">
+                    Reopen Slot
+                  </button>
+                </div>
+              `;
+            }
+
+            if (totalCount === 0) {
+              return `
+                <div class="rounded-xl p-4 border border-zinc-800/70 bg-zinc-900/30 flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="text-xs font-semibold text-zinc-400">${slot.label}</span>
+                      <span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Free / Buffer</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-500">${slot.time}</p>
+                    <p class="text-xs text-zinc-500 mt-3">No chapters assigned here. Use for rest or bonus practice!</p>
+                  </div>
+                </div>
+              `;
+            }
+
+            const cardBorder = allDone
+              ? 'border-emerald-500/30 bg-emerald-950/10'
+              : isHeavy
+              ? 'border-amber-500/40 bg-zinc-900/80'
+              : 'border-zinc-800 bg-zinc-900/75';
+
+            return `
+              <div class="rounded-xl p-4 border ${cardBorder} flex flex-col justify-between transition-all">
+                <div>
+                  <!-- Slot Header -->
+                  <div class="flex items-start justify-between gap-2 mb-1.5">
+                    <div>
+                      <span class="text-xs font-bold text-zinc-200">${slot.label}</span>
+                      <span class="text-[11px] text-zinc-500 block">${slot.time}</span>
+                    </div>
+                    <div class="flex items-center gap-1 flex-wrap justify-end">
+                      ${uniqueSubjects
+                        .map(
+                          s =>
+                            `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${allSubjects[s]?.color.badge || ''}">${allSubjects[s]?.short || s}</span>`
+                        )
+                        .join('')}
+                      ${
+                        isHeavy && !allDone
+                          ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">Heavy</span>`
+                          : ''
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Chapter Checkboxes -->
+                  <div class="mt-3 space-y-2">
+                    ${slotItems
+                      .map(item => {
+                        const catBadge =
+                          item.category === 'Revision'
+                            ? 'text-sky-400 bg-sky-500/10 border-sky-500/20'
+                            : item.category === 'Practice'
+                            ? 'text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/20'
+                            : 'text-zinc-300 bg-zinc-800 border-zinc-700';
+
+                        return `
+                          <div class="flex items-start gap-2.5 group">
+                            <input
+                              type="checkbox"
+                              id="chk-${item.id}"
+                              class="checkbox-custom mt-0.5 w-4 h-4 rounded border-zinc-600 bg-zinc-800 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0 accent-indigo-500"
+                              ${item.done ? 'checked' : ''}
+                              onchange="toggleItem('${item.id}')"
+                            />
+                            <label for="chk-${item.id}" class="text-xs leading-snug text-zinc-200 cursor-pointer select-none flex-1">
+                              <span>${item.title}</span>
+                              <span class="inline-block ml-1.5 text-[10px] px-1.5 py-0.2 rounded border ${catBadge}">${item.category}</span>
+                            </label>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                </div>
+
+                <!-- Slot Action Buttons -->
+                <div class="mt-4 pt-3 border-t border-zinc-800/80 flex items-center gap-2">
+                  <button onclick="toggleEntireSlot(${slot.index})"
+                    class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                      allDone
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+                        : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700'
+                    }">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    ${allDone ? 'Done' : 'Check All'}
+                  </button>
+
+                  ${
+                    !allDone
+                      ? `<button onclick="handleMissedSlot(${slot.index})"
+                          title="Mark this block as missed and reschedule unchecked items"
+                          class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 hover:border-rose-500/40 transition flex items-center justify-center gap-1">
+                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                          </svg>
+                          Didn't Finish
+                        </button>`
+                      : ''
+                  }
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        return `
+          <section class="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-4">
+            <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 class="text-sm sm:text-base font-bold text-white">${day.label}</h2>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${dayHeaderAccent}">${day.tag}</span>
+                ${customExamsToday
+                  .map(
+                    s =>
+                      `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.color.badge}">${s.short} EXAM DAY</span>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              ${slotsHtml}
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    function renderChecklistView() {
+      const allSubjects = getAllSubjects();
+      const container = document.getElementById('view-checklist');
+      container.innerHTML = Object.keys(allSubjects)
+        .map(key => {
+          const subj = allSubjects[key];
+          const items = state.items
+            .filter(i => i.subject === key)
+            .sort((a, b) => a.order - b.order);
+
+          const doneCount = items.filter(i => i.done).length;
+
+          return `
+            <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4 flex flex-col">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-bold text-white">${subj.name}</h2>
+                  <p class="text-[11px] text-zinc-400">Exam: ${subj.examDate}</p>
+                </div>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg border ${subj.color.badge}">
+                  ${doneCount}/${items.length}
+                </span>
+              </div>
+              <div class="space-y-2.5">
+                ${items
+                  .map(item => {
+                    const catColor =
+                      item.category === 'Revision'
+                        ? 'text-sky-400'
+                        : item.category === 'Practice'
+                        ? 'text-fuchsia-400'
+                        : 'text-zinc-400';
+
+                    return `
+                      <div class="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          id="list-chk-${item.id}"
+                          class="checkbox-custom mt-0.5 w-4 h-4 rounded border-zinc-600 bg-zinc-800 cursor-pointer shrink-0 accent-indigo-500"
+                          ${item.done ? 'checked' : ''}
+                          onchange="toggleItem('${item.id}')"
+                        />
+                        <label for="list-chk-${item.id}" class="text-xs leading-snug text-zinc-200 cursor-pointer select-none flex-1">
+                          <span>${item.title}</span>
+                          <span class="block text-[10px] ${catColor}">${item.category}</span>
+                        </label>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    /**
+     * ============================================================================
+     * TOAST NOTIFICATIONS
+     * ============================================================================
+     */
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-200',
+      };
+
+      toast.className = `animate-toast pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md ${styles[type] || styles.info}`;
+      toast.textContent = message;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3600);
+    }
+
+    // Expose interactive handlers to global window scope for inline HTML events
+    window.openAddModal = openAddModal;
+    window.closeAddModal = closeAddModal;
+    window.toggleNewCourseFields = toggleNewCourseFields;
+    window.handleAddChapterSubmit = handleAddChapterSubmit;
+    window.openSyncModal = openSyncModal;
+    window.closeSyncModal = closeSyncModal;
+    window.applySyncCode = applySyncCode;
+    window.toggleProgressPanel = toggleProgressPanel;
+    window.undoLastAction = undoLastAction;
+    window.copyStatusSummary = copyStatusSummary;
+    window.openResetModal = openResetModal;
+    window.closeResetModal = closeResetModal;
+    window.confirmReset = confirmReset;
+    window.switchView = switchView;
+    window.toggleItem = toggleItem;
+    window.toggleEntireSlot = toggleEntireSlot;
+    window.handleMissedSlot = handleMissedSlot;
+    window.restoreSkippedSlot = restoreSkippedSlot;
+
+    // Initialize app on load
+    window.onload = function () {
+      render();
+      initCloudSync();
+    };
+  </script>
+</body>
+</html>
