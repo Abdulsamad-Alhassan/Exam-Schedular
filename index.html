@@ -3,10 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Finals Adaptive Study Scheduler</title>
-  <!-- Load Tailwind CSS -->
+  <title>Finals Command Center — Adaptive Study Scheduler</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Load Inter Font -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -23,7 +21,10 @@
     };
   </script>
   <style>
-    /* Subtle custom scrollbar and smooth transitions */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -38,33 +39,17 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #3f3f46;
     }
-    .checkbox-custom:checked + label {
-      text-decoration: line-through;
-      color: #71717a;
-    }
-    @keyframes slideUpFade {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-    .animate-toast {
-      animation: slideUpFade 0.25s ease-out forwards;
-    }
   </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen pb-24 selection:bg-indigo-500/30 selection:text-indigo-200">
+<body class="bg-zinc-950 text-zinc-100 min-h-screen antialiased selection:bg-indigo-500/30">
 
-  <!-- Top Sticky Header & Progress Dashboard -->
+  <!-- Sticky Top Header -->
   <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
-    <div class="max-w-5xl mx-auto px-4 py-3.5">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <!-- Brand & Sync Status -->
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
@@ -72,126 +57,107 @@
             </span>
             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Finals Command Center</h1>
             <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">Night-Owl Mode</span>
-            <button type="button" id="sync-status" onclick="openSyncModal()" title="Cloud Sync Settings"
+            <button type="button" id="sync-status" onclick="openAccountModal()" title="Account & Cloud Sync"
               class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer">
               <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
               <span id="sync-label">Connecting...</span>
             </button>
           </div>
-          <p class="text-xs text-zinc-400 mt-0.5">Check off chapters as you finish. Tap <span class="text-rose-400 font-medium">Didn't Finish</span> on any block to auto-reschedule.</p>
+          <p class="text-xs text-zinc-400 mt-0.5">
+            Check off chapters as you finish. Tap <span class="text-rose-400 font-medium">Didn't Finish</span> on any block to auto-reschedule.
+          </p>
         </div>
 
-        <!-- Global Controls -->
-        <div class="flex items-center gap-2 flex-wrap">
-          <button onclick="openAddModal()"
-            class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Add</span>
-          </button>
-          <button id="btn-progress" onclick="toggleProgressPanel()" aria-expanded="false"
-            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <span>Progress</span>
-            <span id="overall-pct-pill" class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-[10px] font-bold">0%</span>
-            <svg id="progress-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <!-- Compact Header Actions -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="btn-progress-toggle" onclick="toggleProgressPanel()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 transition">
+            <span id="progress-toggle-label">Progress (0%)</span>
+            <svg id="progress-chevron" class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
-          <button id="btn-undo" onclick="undoLastAction()" disabled
-            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center gap-1.5">
+
+          <button type="button" onclick="openAddModal()"
+            class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition">
+            <span>+ Add</span>
+          </button>
+
+          <button type="button" id="btn-undo" onclick="undoLastAction()" disabled
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l5-5m-5 5l5 5" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
             </svg>
             Undo
           </button>
-          <button onclick="copyStatusSummary()"
-            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
+
+          <button type="button" onclick="copyStatusSummary()"
+            class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition">
             Copy Status
           </button>
-          <button onclick="openResetModal()"
-            class="px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
-            Reset
+
+          <button type="button" onclick="openResetModal()"
+            class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
+            Plan / Reset
           </button>
         </div>
       </div>
 
-      <!-- Subject Progress Pills (Collapsed by default for a compact mobile header) -->
-      <div id="progress-summary" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3.5 pt-3 border-t border-zinc-800/70">
-        <!-- Dynamically rendered by JS -->
+      <!-- Collapsible Subject Progress Panel (Hidden by Default for Mobile Space) -->
+      <div id="progress-panel" class="hidden mt-3 pt-3 border-t border-zinc-800/80">
+        <div id="progress-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="max-w-5xl mx-auto px-4 pt-5">
-    <!-- View Tabs & Quick Filter -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-      <div class="inline-flex p-1 rounded-xl bg-zinc-900 border border-zinc-800 self-start">
-        <button id="tab-schedule" onclick="switchView('schedule')"
-          class="px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm">
+  <!-- Main Workspace -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
+    <!-- Adaptive Reschedule Notice Banner -->
+    <div id="reschedule-banner" class="hidden rounded-2xl bg-indigo-950/35 border border-indigo-500/30 p-3.5 flex items-start justify-between gap-3">
+      <div class="text-xs text-indigo-200 leading-relaxed" id="reschedule-banner-text"></div>
+      <button type="button" onclick="dismissRescheduleBanner()" class="text-indigo-300 hover:text-white p-1 rounded-lg transition" aria-label="Dismiss">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- View Switcher Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex flex-wrap p-1 rounded-xl bg-zinc-900 border border-zinc-800 gap-0.5">
+        <button type="button" id="tab-schedule" onclick="switchView('schedule')"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition">
           Schedule View
         </button>
-        <button id="tab-checklist" onclick="switchView('checklist')"
-          class="px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200">
+        <button type="button" id="tab-checklist" onclick="switchView('checklist')"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition">
           All Chapters Checklist
         </button>
+        <button type="button" id="tab-archive" onclick="switchView('archive')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition">
+          <span>Finished &amp; Missed</span>
+          <span id="archive-total-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">0</span>
+        </button>
       </div>
-
-      <div id="subject-legend" class="flex items-center gap-2 flex-wrap text-xs text-zinc-400">
-        <!-- Dynamically rendered by JS -->
-      </div>
+      <span id="overall-summary-text" class="text-xs text-zinc-400 hidden sm:inline"></span>
     </div>
 
-    <!-- Reschedule Banner (Shown if crunch mode or active shifts exist) -->
-    <div id="status-banner" class="hidden mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3"></div>
+    <!-- Schedule View -->
+    <section id="view-schedule" class="space-y-4"></section>
 
-    <!-- Schedule Container -->
-    <div id="view-schedule" class="space-y-5">
-      <!-- Dynamically rendered Day Cards -->
-    </div>
+    <!-- All Chapters Checklist View -->
+    <section id="view-checklist" class="hidden space-y-4"></section>
 
-    <!-- Checklist Container -->
-    <div id="view-checklist" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
-      <!-- Dynamically rendered Subject Checklists -->
-    </div>
+    <!-- Finished & Missed Blocks View -->
+    <section id="view-archive" class="hidden space-y-4"></section>
   </main>
 
-  <!-- Custom Reset Confirmation Modal (No native confirm()) -->
-  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
-      <h3 class="text-base font-bold text-white">Reset Entire Schedule?</h3>
-      <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-        This will restore the original night-owl plan and clear all checkmarks and missed-block adjustments.
-      </p>
-      <div class="flex items-center justify-end gap-2 mt-5">
-        <button onclick="closeResetModal()"
-          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
-          Cancel
-        </button>
-        <button onclick="confirmReset()"
-          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-500 transition">
-          Yes, Reset Plan
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Add Chapter / New Course Modal (Hidden by default) -->
+  <!-- Add Chapter / New Course Modal -->
   <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAddModal()">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h3 class="text-base font-bold text-white">Add Chapter to Schedule</h3>
-          <p class="text-xs text-zinc-400 mt-0.5">We'll place it in the best open block before the exam.</p>
-        </div>
-        <button onclick="closeAddModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">Add Chapter</h3>
+        <button type="button" onclick="closeAddModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -199,16 +165,14 @@
       </div>
 
       <form id="add-chapter-form" onsubmit="handleAddChapterSubmit(event)" class="space-y-3.5">
-        <!-- Chapter Title -->
         <div>
-          <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1.5">Chapter / Topic Name</label>
+          <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1">Chapter Title</label>
           <input id="input-chapter-title" type="text" required placeholder="e.g., Ch. 13: Transformers & Attention"
-            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
         </div>
 
-        <!-- Course Selector + New Course Toggle -->
         <div>
-          <div class="flex items-center justify-between mb-1.5">
+          <div class="flex items-center justify-between mb-1">
             <label for="input-course-select" class="text-xs font-semibold text-zinc-300">Course</label>
             <button type="button" id="btn-toggle-new-course" onclick="toggleNewCourseFields()"
               class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition">
@@ -216,58 +180,40 @@
             </button>
           </div>
           <select id="input-course-select"
-            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
-            <!-- Populated dynamically -->
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500">
           </select>
         </div>
 
-        <!-- Collapsible New Course Section -->
-        <div id="new-course-fields" class="hidden rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">New Course Details</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div class="sm:col-span-2">
-              <label for="input-new-course-name" class="block text-[11px] font-medium text-zinc-400 mb-1">Course Name</label>
+        <!-- Optional New Course Creator -->
+        <div id="new-course-fields" class="hidden rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3 space-y-2.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">New Course Details</p>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label for="input-new-course-name" class="block text-[11px] text-zinc-400 mb-1">Course Name</label>
               <input id="input-new-course-name" type="text" placeholder="e.g., Natural Language Processing"
                 class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
-              <label for="input-new-course-short" class="block text-[11px] font-medium text-zinc-400 mb-1">Short Tag</label>
-              <input id="input-new-course-short" type="text" maxlength="6" placeholder="e.g., NLP"
+              <label for="input-new-course-short" class="block text-[11px] text-zinc-400 mb-1">Short Tag</label>
+              <input id="input-new-course-short" type="text" maxlength="6" placeholder="NLP"
                 class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 uppercase focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
           <div>
-            <label for="input-new-course-date" class="block text-[11px] font-medium text-zinc-400 mb-1">Final Exam Date</label>
-            <input id="input-new-course-date" type="date" value="2026-12-30"
+            <label for="input-new-course-date" class="block text-[11px] text-zinc-400 mb-1">Final Exam Date</label>
+            <input id="input-new-course-date" type="date"
               class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark]" />
           </div>
         </div>
 
-        <!-- Chapter Category -->
         <div>
-          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Study Type</label>
-          <div class="grid grid-cols-3 gap-2">
-            <label class="cursor-pointer">
-              <input type="radio" name="chapter-category" value="New" checked class="peer sr-only" />
-              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-indigo-500/15 peer-checked:text-indigo-300 peer-checked:border-indigo-500/40 transition">
-                New
-              </div>
-            </label>
-            <label class="cursor-pointer">
-              <input type="radio" name="chapter-category" value="Revision" class="peer sr-only" />
-              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-sky-500/15 peer-checked:text-sky-300 peer-checked:border-sky-500/40 transition">
-                Revision
-              </div>
-            </label>
-            <label class="cursor-pointer">
-              <input type="radio" name="chapter-category" value="Practice" class="peer sr-only" />
-              <div class="text-center py-1.5 rounded-xl text-xs font-semibold border border-zinc-800 bg-zinc-950 text-zinc-400 peer-checked:bg-fuchsia-500/15 peer-checked:text-fuchsia-300 peer-checked:border-fuchsia-500/40 transition">
-                Practice
-              </div>
-            </label>
-          </div>
+          <label for="input-chapter-category" class="block text-xs font-semibold text-zinc-300 mb-1">Study Type</label>
+          <select id="input-chapter-category"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500">
+            <option value="New">New Material (Prioritized Earlier)</option>
+            <option value="Revision">Revision (Midterm Review)</option>
+            <option value="Practice">Practice / Past Papers</option>
+          </select>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2">
@@ -277,44 +223,168 @@
           </button>
           <button type="submit"
             class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
-            Add to Best Slot
+            Auto-Place in Schedule
           </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Cloud Sync Modal (Optional Sync Code for GitHub Pages / Multi-Device) -->
-  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeSyncModal()">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-bold text-white">Cloud Sync</h3>
-        <button type="button" onclick="closeSyncModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+  <!-- Schedule Setup / Start Fresh / Reset Modal -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeResetModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-bold text-white">Schedule Setup &amp; Reset</h3>
+        <button type="button" onclick="closeResetModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
       <p class="text-xs text-zinc-400 leading-relaxed">
-        Enter a personal <span class="text-zinc-200 font-medium">Sync Code</span> to keep your progress across devices or after clearing browser cache.
+        Start a blank schedule with your own courses &amp; dates, or reset to the sample finals plan.
       </p>
-      <form onsubmit="applySyncCode(event)" class="mt-4 space-y-3">
+
+      <!-- Start Fresh Section -->
+      <div class="mt-4 rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3.5 space-y-3">
         <div>
-          <label for="input-sync-code" class="block text-xs font-semibold text-zinc-300 mb-1.5">Personal Sync Code</label>
-          <input id="input-sync-code" type="text" maxlength="32" placeholder="e.g., finals-2026-myname"
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Start Fresh (For Any Student)</span>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Clears sample courses so you can add your own courses and exam dates.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="input-fresh-start" class="block text-[11px] font-medium text-zinc-400 mb-1">Start Date</label>
+            <input id="input-fresh-start" type="date"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark]" />
+          </div>
+          <div>
+            <label for="input-fresh-days" class="block text-[11px] font-medium text-zinc-400 mb-1">Study Days</label>
+            <input id="input-fresh-days" type="number" min="3" max="21" value="9"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <button type="button" onclick="confirmStartFresh()"
+          class="w-full py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
+          Start Fresh Empty Schedule
+        </button>
+      </div>
+
+      <!-- Sample Plan Reset -->
+      <div class="flex items-center justify-between gap-2 mt-4 pt-4 border-t border-zinc-800">
+        <button type="button" onclick="confirmReset()"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+          Reset to Sample Plan
+        </button>
+        <button type="button" onclick="closeResetModal()"
+          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account & Cloud Sync Modal -->
+  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAccountModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">Account &amp; Cloud Sync</h3>
+        <button type="button" onclick="closeAccountModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-1.5">
+        <p class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500">Signed In As</p>
+        <p id="account-user-email" class="text-sm font-semibold text-white break-all">Not signed in</p>
+        <p id="account-sync-hint" class="text-[11px] text-zinc-400 pt-1"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button type="button" id="btn-sign-out" onclick="handleSignOut()"
+          class="hidden px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+          Sign Out
+        </button>
+        <button type="button" id="btn-open-auth" onclick="closeAccountModal(); showAuthScreen();"
+          class="hidden px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 transition">
+          Sign In
+        </button>
+        <button type="button" onclick="closeAccountModal()"
+          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Sign-In / Create Account Overlay -->
+  <div id="auth-screen" class="hidden fixed inset-0 z-50 bg-zinc-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center gap-2.5 mb-2">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+        </span>
+        <div>
+          <h2 class="text-lg font-bold text-white leading-tight">Finals Command Center</h2>
+          <p class="text-xs text-zinc-400">Adaptive Night-Owl Study Scheduler</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-zinc-400 mt-3 leading-relaxed">
+        Sign in to keep your personal study schedule private and synced across your phone and laptop.
+      </p>
+
+      <!-- Google Sign-In Button -->
+      <button type="button" id="btn-google-signin" onclick="handleGoogleSignIn()"
+        class="mt-4 w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold transition flex items-center justify-center gap-2.5 shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+          <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <!-- Divider -->
+      <div class="flex items-center gap-3 my-4">
+        <div class="h-px flex-1 bg-zinc-800"></div>
+        <span class="text-[11px] text-zinc-500">or with email</span>
+        <div class="h-px flex-1 bg-zinc-800"></div>
+      </div>
+
+      <!-- Sign In / Create Account Tabs -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800 mb-3.5">
+        <button type="button" id="auth-tab-signin" onclick="setAuthMode('signin')"
+          class="py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition">
+          Sign In
+        </button>
+        <button type="button" id="auth-tab-signup" onclick="setAuthMode('signup')"
+          class="py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Inline Auth Error -->
+      <div id="auth-error" class="hidden mb-3 rounded-xl bg-rose-950/50 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-300 leading-relaxed"></div>
+
+      <!-- Email / Password Form -->
+      <form onsubmit="handleEmailAuthSubmit(event)" class="space-y-3">
+        <div>
+          <label for="auth-email" class="block text-xs font-semibold text-zinc-300 mb-1">Email</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com"
             class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
-          <p id="sync-modal-hint" class="text-[11px] text-zinc-500 mt-1.5"></p>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-1">
-          <button type="button" onclick="closeSyncModal()"
-            class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
-            Close
-          </button>
-          <button type="submit"
-            class="px-4 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 transition">
-            Connect Sync Code
-          </button>
+        <div>
+          <label for="auth-password" class="block text-xs font-semibold text-zinc-300 mb-1">Password</label>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
         </div>
+        <button type="submit" id="btn-auth-submit"
+          class="w-full py-2.5 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          Sign In
+        </button>
       </form>
     </div>
   </div>
@@ -324,17 +394,22 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInWithCustomToken,
+      signOut,
+      onAuthStateChanged,
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /**
      * ============================================================================
-     * GITHUB PAGES CLOUD CONFIG
+     * FIREBASE CLOUD CONFIGURATION (Multi-User Private Storage)
      * ============================================================================
-     * When hosting this file on GitHub Pages (as index.html):
-     * 1. Paste your Firebase Web App config below.
-     * 2. Set MY_SYNC_CODE to a secret personal code (e.g. "hanji-finals-2026")
-     *    so your schedule reloads even after clearing cache or switching devices.
      */
     const GITHUB_FIREBASE_CONFIG = {
       apiKey: "AIzaSyB9bYeC3jLBeee-Uv2YrD00TmuwgwTZZN8",
@@ -345,106 +420,112 @@
       appId: "1:574786691702:web:36ef732a09cf09821a3557",
     };
 
-    const MY_SYNC_CODE = "tigre-finals-2026"; // Keeps your schedule synced even after clearing cache
-
-    /**
-     * ============================================================================
-     * DATA MODEL & INITIAL NIGHT-OWL SCHEDULE
-     * ============================================================================
-     */
-
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'finals-study-scheduler';
+
     let db = null;
     let auth = null;
     let currentUser = null;
     let unsubscribeSnapshot = null;
-    let activeSyncCode = MY_SYNC_CODE.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    let lastCloudError = '';
+    let hasPendingCloudWrite = false;
+    let authMode = 'signin';
+    let isProgressExpanded = false;
+    let isAddingNewCourse = false;
+    let archiveSubTab = 'finished'; // 'finished' | 'missed'
 
+    /**
+     * ============================================================================
+     * SUBJECT DEFINITIONS & COLOR PALETTES
+     * ============================================================================
+     */
     const SUBJECTS = {
       DL: {
         id: 'DL',
         name: 'Deep Learning',
         short: 'DL',
         examDate: 'Sun, Dec 27',
+        examIso: '2026-12-27',
         deadlineSlot: 11,
         color: {
-          badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-          bar: 'bg-indigo-500',
           dot: 'bg-indigo-400',
-          border: 'border-indigo-500/30',
-          accentText: 'text-indigo-400',
+          bar: 'bg-indigo-500',
+          text: 'text-indigo-400',
+          badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
         },
       },
       KRR: {
         id: 'KRR',
-        name: 'Knowledge Representation & Reasoning',
+        name: 'Knowledge Rep. & Reasoning',
         short: 'KRR',
         examDate: 'Tue, Dec 29',
+        examIso: '2026-12-29',
         deadlineSlot: 15,
         color: {
-          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-          bar: 'bg-emerald-500',
           dot: 'bg-emerald-400',
-          border: 'border-emerald-500/30',
-          accentText: 'text-emerald-400',
+          bar: 'bg-emerald-500',
+          text: 'text-emerald-400',
+          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
         },
       },
       PCA: {
         id: 'PCA',
-        name: 'Parallel Computer Architecture',
+        name: 'Parallel Computer Arch.',
         short: 'PCA',
         examDate: 'Thu, Dec 31',
+        examIso: '2026-12-31',
         deadlineSlot: 19,
         color: {
-          badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-          bar: 'bg-amber-500',
           dot: 'bg-amber-400',
-          border: 'border-amber-500/30',
-          accentText: 'text-amber-400',
+          bar: 'bg-amber-500',
+          text: 'text-amber-400',
+          badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
         },
       },
     };
 
     const CUSTOM_COLOR_PALETTE = [
       {
-        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-        bar: 'bg-cyan-500',
         dot: 'bg-cyan-400',
-        border: 'border-cyan-500/30',
-        accentText: 'text-cyan-400',
+        bar: 'bg-cyan-500',
+        text: 'text-cyan-400',
+        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
       },
       {
-        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-        bar: 'bg-rose-500',
+        dot: 'bg-fuchsia-400',
+        bar: 'bg-fuchsia-500',
+        text: 'text-fuchsia-400',
+        badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+      },
+      {
         dot: 'bg-rose-400',
-        border: 'border-rose-500/30',
-        accentText: 'text-rose-400',
+        bar: 'bg-rose-500',
+        text: 'text-rose-400',
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
       },
       {
-        badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
-        bar: 'bg-violet-500',
+        dot: 'bg-sky-400',
+        bar: 'bg-sky-500',
+        text: 'text-sky-400',
+        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      },
+      {
         dot: 'bg-violet-400',
-        border: 'border-violet-500/30',
-        accentText: 'text-violet-400',
-      },
-      {
-        badge: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
-        bar: 'bg-lime-500',
-        dot: 'bg-lime-400',
-        border: 'border-lime-500/30',
-        accentText: 'text-lime-400',
+        bar: 'bg-violet-500',
+        text: 'text-violet-400',
+        badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
       },
     ];
 
-    function getAllSubjects() {
-      return { ...SUBJECTS, ...(state.customSubjects || {}) };
-    }
-
-    // Definition of all 9 days and their 3 daily blocks (20 study slots + 7 fixed exam/rest slots)
+    /**
+     * ============================================================================
+     * NIGHT-OWL SAMPLE SCHEDULE (Dec 23 – Dec 31)
+     * ============================================================================
+     */
     const INITIAL_DAYS = [
       {
-        id: 'dec23',
+        id: 'wed-23',
         iso: '12-23',
+        fullIso: '2026-12-23',
         label: 'Wed, Dec 23',
         tag: 'Day 1',
         slots: [
@@ -454,8 +535,9 @@
         ],
       },
       {
-        id: 'dec24',
+        id: 'thu-24',
         iso: '12-24',
+        fullIso: '2026-12-24',
         label: 'Thu, Dec 24',
         tag: 'Day 2',
         slots: [
@@ -465,8 +547,9 @@
         ],
       },
       {
-        id: 'dec25',
+        id: 'fri-25',
         iso: '12-25',
+        fullIso: '2026-12-25',
         label: 'Fri, Dec 25',
         tag: 'Day 3',
         slots: [
@@ -476,10 +559,11 @@
         ],
       },
       {
-        id: 'dec26',
+        id: 'sat-26',
         iso: '12-26',
+        fullIso: '2026-12-26',
         label: 'Sat, Dec 26',
-        tag: 'Pre-DL Exam',
+        tag: 'DL Final Prep',
         slots: [
           { index: 9, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
           { index: 10, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
@@ -487,8 +571,9 @@
         ],
       },
       {
-        id: 'dec27',
+        id: 'sun-27',
         iso: '12-27',
+        fullIso: '2026-12-27',
         label: 'Sun, Dec 27',
         tag: 'DL EXAM DAY',
         examSubject: 'DL',
@@ -499,10 +584,11 @@
         ],
       },
       {
-        id: 'dec28',
+        id: 'mon-28',
         iso: '12-28',
+        fullIso: '2026-12-28',
         label: 'Mon, Dec 28',
-        tag: 'Pre-KRR Exam',
+        tag: 'KRR Final Prep',
         slots: [
           { index: 13, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
           { index: 14, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
@@ -510,8 +596,9 @@
         ],
       },
       {
-        id: 'dec29',
+        id: 'tue-29',
         iso: '12-29',
+        fullIso: '2026-12-29',
         label: 'Tue, Dec 29',
         tag: 'KRR EXAM DAY',
         examSubject: 'KRR',
@@ -522,10 +609,11 @@
         ],
       },
       {
-        id: 'dec30',
+        id: 'wed-30',
         iso: '12-30',
+        fullIso: '2026-12-30',
         label: 'Wed, Dec 30',
-        tag: 'Pre-PCA Exam',
+        tag: 'PCA Final Prep',
         slots: [
           { index: 17, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
           { index: 18, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
@@ -533,153 +621,353 @@
         ],
       },
       {
-        id: 'dec31',
+        id: 'thu-31',
         iso: '12-31',
+        fullIso: '2026-12-31',
         label: 'Thu, Dec 31',
         tag: 'PCA EXAM DAY',
         examSubject: 'PCA',
         slots: [
           { index: -5, label: 'EXAM', time: 'Parallel Computer Arch. Final', type: 'exam', subject: 'PCA' },
-          { index: -6, label: 'Finished!', time: 'Finals Complete 🎉', type: 'rest' },
+          { index: -6, label: 'Finished!', time: 'All Finals Completed', type: 'rest' },
         ],
       },
     ];
 
-    /**
-     * All chapters & practice items from the user's PDF checklist,
-     * mapped to their initial optimal night-owl slots (New Material First).
-     */
     function createInitialItems() {
       return [
-        // --- DEEP LEARNING (Slots 0..11) ---
-        // Slot 0: Wed Block 1
+        // Deep Learning (New: 6-12, Revision: 1-5, Practice: 13-15)
         { id: 'dl-6', subject: 'DL', title: 'Ch. 6: Recurrent Neural Networks (RNNs)', category: 'New', weight: 1.5, order: 1, slotIndex: 0, done: false },
         { id: 'dl-7', subject: 'DL', title: 'Ch. 7: Long Short-Term Memory (LSTM)', category: 'New', weight: 1.5, order: 2, slotIndex: 0, done: false },
-        // Slot 2: Wed Block 3
-        { id: 'dl-8', subject: 'DL', title: 'Ch. 8: Deep Learning Frameworks', category: 'New', weight: 1, order: 3, slotIndex: 2, done: false },
-        { id: 'dl-9', subject: 'DL', title: 'Ch. 9: Data Augmentation & Transfer', category: 'New', weight: 1.2, order: 4, slotIndex: 2, done: false },
-        // Slot 3: Thu Block 1
+        { id: 'dl-8', subject: 'DL', title: 'Ch. 8: Deep Learning Frameworks', category: 'New', weight: 1.0, order: 3, slotIndex: 2, done: false },
+        { id: 'dl-9', subject: 'DL', title: 'Ch. 9: Data Augmentation & Transfer', category: 'New', weight: 1.0, order: 4, slotIndex: 2, done: false },
         { id: 'dl-10', subject: 'DL', title: 'Ch. 10: Autoencoders', category: 'New', weight: 1.2, order: 5, slotIndex: 3, done: false },
-        { id: 'dl-11', subject: 'DL', title: 'Ch. 11: Generative Models', category: 'New', weight: 1.3, order: 6, slotIndex: 3, done: false },
+        { id: 'dl-11', subject: 'DL', title: 'Ch. 11: Generative Models', category: 'New', weight: 1.2, order: 6, slotIndex: 3, done: false },
         { id: 'dl-12', subject: 'DL', title: 'Ch. 12: Ethics in Deep Learning', category: 'New', weight: 0.6, order: 7, slotIndex: 3, done: false },
-        // Slot 6: Fri Block 1 (Midterm Revision)
-        { id: 'dl-1', subject: 'DL', title: 'Ch. 1: Intro to Deep Learning', category: 'Revision', weight: 0.4, order: 8, slotIndex: 6, done: false },
-        { id: 'dl-2', subject: 'DL', title: 'Ch. 2: Gradient Descent', category: 'Revision', weight: 0.6, order: 9, slotIndex: 6, done: false },
-        { id: 'dl-3', subject: 'DL', title: 'Ch. 3: Backpropagation', category: 'Revision', weight: 0.8, order: 10, slotIndex: 6, done: false },
+        { id: 'dl-1', subject: 'DL', title: 'Ch. 1: Introduction to Deep Learning', category: 'Revision', weight: 0.4, order: 8, slotIndex: 6, done: false },
+        { id: 'dl-2', subject: 'DL', title: 'Ch. 2: Gradient Descent', category: 'Revision', weight: 0.5, order: 9, slotIndex: 6, done: false },
+        { id: 'dl-3', subject: 'DL', title: 'Ch. 3: Backpropagation', category: 'Revision', weight: 0.7, order: 10, slotIndex: 6, done: false },
         { id: 'dl-4', subject: 'DL', title: 'Ch. 4: Convolutional Neural Networks', category: 'Revision', weight: 0.7, order: 11, slotIndex: 6, done: false },
         { id: 'dl-5', subject: 'DL', title: 'Ch. 5: CNNs (Cont.)', category: 'Revision', weight: 0.7, order: 12, slotIndex: 6, done: false },
-        // Slots 9, 10, 11: Sat Practice & Final Review
         { id: 'dl-p1', subject: 'DL', title: 'Deep Dive: Ch. 6–11 Weak Spots', category: 'Practice', weight: 2.0, order: 13, slotIndex: 9, done: false },
         { id: 'dl-p2', subject: 'DL', title: 'Past Papers & MCQs (Ch. 1–12)', category: 'Practice', weight: 2.0, order: 14, slotIndex: 10, done: false },
         { id: 'dl-p3', subject: 'DL', title: 'Light Formula & Concept Recap', category: 'Practice', weight: 1.0, order: 15, slotIndex: 11, done: false },
 
-        // --- KRR (Slots 0..15) ---
-        // Slot 1: Wed Block 2
+        // Knowledge Representation & Reasoning (New: 6-12, Revision: 1-5, Practice: 13-14)
         { id: 'krr-6', subject: 'KRR', title: 'Ch. 6: Description Logics as KR Languages', category: 'New', weight: 1.5, order: 1, slotIndex: 1, done: false },
         { id: 'krr-7', subject: 'KRR', title: 'Ch. 7: Proof Techniques', category: 'New', weight: 1.5, order: 2, slotIndex: 1, done: false },
-        // Slot 5: Thu Block 3
-        { id: 'krr-8', subject: 'KRR', title: 'Ch. 8: Reasoning in Description Logics', category: 'New', weight: 1.6, order: 3, slotIndex: 5, done: false },
+        { id: 'krr-8', subject: 'KRR', title: 'Ch. 8: Reasoning in Description Logics', category: 'New', weight: 1.5, order: 3, slotIndex: 5, done: false },
         { id: 'krr-9', subject: 'KRR', title: 'Ch. 9: Ontologies & Knowledge Graphs', category: 'New', weight: 1.2, order: 4, slotIndex: 5, done: false },
-        // Slot 8: Fri Block 3
-        { id: 'krr-10', subject: 'KRR', title: 'Ch. 10: Fuzzy Logic as a KR Language', category: 'New', weight: 1.3, order: 5, slotIndex: 8, done: false },
-        { id: 'krr-11', subject: 'KRR', title: 'Ch. 11: Neuro-Fuzzy Systems (ANFIS)', category: 'New', weight: 1.5, order: 6, slotIndex: 8, done: false },
-        // Slot 12: Sun Block 3 (Post-DL Exam)
-        { id: 'krr-12', subject: 'KRR', title: 'Ch. 12: Situation Calculus', category: 'New', weight: 1.6, order: 7, slotIndex: 12, done: false },
-        // Slot 13: Mon Block 1 (Midterm Revision)
+        { id: 'krr-10', subject: 'KRR', title: 'Ch. 10: Fuzzy Logic as a KR Language', category: 'New', weight: 1.2, order: 5, slotIndex: 8, done: false },
+        { id: 'krr-11', subject: 'KRR', title: 'Ch. 11: Neuro-Fuzzy Systems (ANFIS)', category: 'New', weight: 1.3, order: 6, slotIndex: 8, done: false },
+        { id: 'krr-12', subject: 'KRR', title: 'Ch. 12: Situation Calculus', category: 'New', weight: 1.5, order: 7, slotIndex: 12, done: false },
         { id: 'krr-1', subject: 'KRR', title: 'Ch. 1: Introduction to KRR', category: 'Revision', weight: 0.4, order: 8, slotIndex: 13, done: false },
-        { id: 'krr-2', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.6, order: 9, slotIndex: 13, done: false },
-        { id: 'krr-3', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.7, order: 10, slotIndex: 13, done: false },
-        { id: 'krr-4', subject: 'KRR', title: 'Ch. 4: Consolidation: PL & FOL Review', category: 'Revision', weight: 0.5, order: 11, slotIndex: 13, done: false },
-        { id: 'krr-5', subject: 'KRR', title: 'Ch. 5: Resolution & Unification', category: 'Revision', weight: 0.9, order: 12, slotIndex: 13, done: false },
-        // Slots 14, 15: Mon Practice & Review
-        { id: 'krr-p1', subject: 'KRR', title: 'Reasoning Drills (DL, Proofs, ANFIS, SitCalc)', category: 'Practice', weight: 2.0, order: 13, slotIndex: 14, done: false },
-        { id: 'krr-p2', subject: 'KRR', title: 'Past Questions & Final Concept Check', category: 'Practice', weight: 1.2, order: 14, slotIndex: 15, done: false },
+        { id: 'krr-2', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.5, order: 9, slotIndex: 13, done: false },
+        { id: 'krr-3', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.6, order: 10, slotIndex: 13, done: false },
+        { id: 'krr-4', subject: 'KRR', title: 'Ch. 4: Consolidation: PL and FOL Review', category: 'Revision', weight: 0.5, order: 11, slotIndex: 13, done: false },
+        { id: 'krr-5', subject: 'KRR', title: 'Ch. 5: Resolution and Unification', category: 'Revision', weight: 0.8, order: 12, slotIndex: 13, done: false },
+        { id: 'krr-p1', subject: 'KRR', title: 'Drills: DL Reasoning, Proofs, ANFIS & Sit. Calc.', category: 'Practice', weight: 2.0, order: 13, slotIndex: 14, done: false },
+        { id: 'krr-p2', subject: 'KRR', title: 'Past Questions & Weak Spots Recap', category: 'Practice', weight: 1.5, order: 14, slotIndex: 15, done: false },
 
-        // --- PARALLEL COMPUTER ARCHITECTURE (Slots 0..19) ---
-        // Slot 4: Thu Block 2
-        { id: 'pca-8', subject: 'PCA', title: 'Ch. 8: OpenMP: Race Conditions', category: 'New', weight: 1.1, order: 1, slotIndex: 4, done: false },
-        { id: 'pca-9', subject: 'PCA', title: 'Ch. 9: OpenMP: Data-Sharing Rules', category: 'New', weight: 1.1, order: 2, slotIndex: 4, done: false },
+        // Parallel Computer Architecture (New: 8-14, Revision: 1-7, Practice: 15-16)
+        { id: 'pca-8', subject: 'PCA', title: 'Ch. 8: OpenMP: Race Conditions', category: 'New', weight: 1.2, order: 1, slotIndex: 4, done: false },
+        { id: 'pca-9', subject: 'PCA', title: 'Ch. 9: OpenMP: Data-Sharing Rules', category: 'New', weight: 1.2, order: 2, slotIndex: 4, done: false },
         { id: 'pca-10', subject: 'PCA', title: 'Ch. 10: OpenMP: Loop Scheduling', category: 'New', weight: 1.1, order: 3, slotIndex: 4, done: false },
-        // Slot 7: Fri Block 2
-        { id: 'pca-11', subject: 'PCA', title: 'Ch. 11: Amdahl\'s Law & Efficiency', category: 'New', weight: 1.4, order: 4, slotIndex: 7, done: false },
-        { id: 'pca-12', subject: 'PCA', title: 'Ch. 12: Matrix Multiplication', category: 'New', weight: 1.4, order: 5, slotIndex: 7, done: false },
-        // Slot 16: Tue Block 3 (Post-KRR Exam)
+        { id: 'pca-11', subject: 'PCA', title: "Ch. 11: Amdahl's Law and Efficiency", category: 'New', weight: 1.3, order: 4, slotIndex: 7, done: false },
+        { id: 'pca-12', subject: 'PCA', title: 'Ch. 12: Matrix Multiplication', category: 'New', weight: 1.3, order: 5, slotIndex: 7, done: false },
         { id: 'pca-13', subject: 'PCA', title: 'Ch. 13: GPU Programming: CUDA', category: 'New', weight: 1.5, order: 6, slotIndex: 16, done: false },
-        { id: 'pca-14', subject: 'PCA', title: 'Ch. 14: Quantum Future', category: 'New', weight: 0.7, order: 7, slotIndex: 16, done: false },
-        // Slot 17: Wed Block 1 (Midterm Revision)
+        { id: 'pca-14', subject: 'PCA', title: 'Ch. 14: Quantum Future', category: 'New', weight: 0.8, order: 7, slotIndex: 16, done: false },
         { id: 'pca-1', subject: 'PCA', title: 'Ch. 1: Why Parallel Computing', category: 'Revision', weight: 0.3, order: 8, slotIndex: 17, done: false },
         { id: 'pca-2', subject: 'PCA', title: 'Ch. 2: Multi-Core Processors', category: 'Revision', weight: 0.4, order: 9, slotIndex: 17, done: false },
-        { id: 'pca-3', subject: 'PCA', title: 'Ch. 3: Intro to Parallel Computer', category: 'Revision', weight: 0.4, order: 10, slotIndex: 17, done: false },
-        { id: 'pca-4', subject: 'PCA', title: 'Ch. 4: Von Neumann & Flynn\'s Classification', category: 'Revision', weight: 0.5, order: 11, slotIndex: 17, done: false },
+        { id: 'pca-3', subject: 'PCA', title: 'Ch. 3: Introduction to Parallel Computer', category: 'Revision', weight: 0.4, order: 10, slotIndex: 17, done: false },
+        { id: 'pca-4', subject: 'PCA', title: "Ch. 4: Von Neumann & Flynn's Classification", category: 'Revision', weight: 0.5, order: 11, slotIndex: 17, done: false },
         { id: 'pca-5', subject: 'PCA', title: 'Ch. 5: Parallel Programming: Pthreads', category: 'Revision', weight: 0.6, order: 12, slotIndex: 17, done: false },
         { id: 'pca-6', subject: 'PCA', title: 'Ch. 6: OpenMP (Part A)', category: 'Revision', weight: 0.5, order: 13, slotIndex: 17, done: false },
         { id: 'pca-7', subject: 'PCA', title: 'Ch. 7: OpenMP (Part B)', category: 'Revision', weight: 0.5, order: 14, slotIndex: 17, done: false },
-        // Slots 18, 19: Wed Practice & Review
-        { id: 'pca-p1', subject: 'PCA', title: 'Code Tracing, Amdahl\'s Law & CUDA Drills', category: 'Practice', weight: 2.0, order: 15, slotIndex: 18, done: false },
+        { id: 'pca-p1', subject: 'PCA', title: "Heavy Drills: OpenMP Tracing, Amdahl's Law, CUDA", category: 'Practice', weight: 2.0, order: 15, slotIndex: 18, done: false },
         { id: 'pca-p2', subject: 'PCA', title: 'Final Recap: OpenMP Rules & Formulas', category: 'Practice', weight: 1.2, order: 16, slotIndex: 19, done: false },
       ];
     }
 
-    // Application State
+    /**
+     * ============================================================================
+     * APPLICATION STATE & HISTORY
+     * ============================================================================
+     */
     let state = {
+      planMode: 'sample', // 'sample' | 'fresh'
+      startDate: '2026-12-23',
+      numDays: 9,
       items: createInitialItems(),
       customSubjects: {},
-      skippedSlots: [], // Array of slot indices marked as missed/passed
+      skippedSlots: [],
       currentView: 'schedule',
       lastRescheduleInfo: null,
     };
 
-    let historyStack = []; // For Undo support
-    let isProgressOpen = false; // Keeps the subject progress drawer collapsed by default
-    let isAddingNewCourse = false;
+    let historyStack = [];
 
-    /**
-     * Toggles the collapsible subject progress panel in the sticky header.
-     */
-    function toggleProgressPanel() {
-      isProgressOpen = !isProgressOpen;
-      const panel = document.getElementById('progress-summary');
-      const chevron = document.getElementById('progress-chevron');
-      const btn = document.getElementById('btn-progress');
+    function pushHistory() {
+      historyStack.push(JSON.stringify(state));
+      if (historyStack.length > 25) historyStack.shift();
+      updateUndoButton();
+    }
 
-      if (isProgressOpen) {
-        panel.classList.remove('hidden');
-        chevron.classList.add('rotate-180');
-        btn.setAttribute('aria-expanded', 'true');
-      } else {
-        panel.classList.add('hidden');
-        chevron.classList.remove('rotate-180');
-        btn.setAttribute('aria-expanded', 'false');
+    function updateUndoButton() {
+      const btn = document.getElementById('btn-undo');
+      if (btn) btn.disabled = historyStack.length === 0;
+    }
+
+    function getAllSubjects() {
+      if (state.planMode === 'fresh') {
+        return { ...(state.customSubjects || {}) };
       }
+      return { ...SUBJECTS, ...(state.customSubjects || {}) };
+    }
+
+    function getScheduleDays() {
+      if (state.planMode !== 'fresh') {
+        return INITIAL_DAYS;
+      }
+
+      const startStr = state.startDate || new Date().toISOString().slice(0, 10);
+      const numDays = Math.max(3, Math.min(21, Number(state.numDays) || 9));
+      const parts = startStr.split('-').map(Number);
+      const baseDate = new Date(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1);
+      const customList = Object.values(state.customSubjects || {});
+
+      const days = [];
+      let slotCounter = 0;
+
+      for (let i = 0; i < numDays; i++) {
+        const cur = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
+        const yyyy = cur.getFullYear();
+        const mm = String(cur.getMonth() + 1).padStart(2, '0');
+        const dd = String(cur.getDate()).padStart(2, '0');
+        const fullIso = `${yyyy}-${mm}-${dd}`;
+        const label = cur.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        const examsToday = customList.filter(s => s.examIso === fullIso);
+
+        if (examsToday.length > 0) {
+          const primaryExam = examsToday[0];
+          days.push({
+            id: `day-${fullIso}`,
+            iso: `${mm}-${dd}`,
+            fullIso,
+            label,
+            tag: `${primaryExam.short} EXAM DAY`,
+            examSubject: primaryExam.id,
+            slots: [
+              { index: -(i * 10 + 1), label: 'EXAM', time: `${primaryExam.name} Final`, type: 'exam', subject: primaryExam.id },
+              { index: -(i * 10 + 2), label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
+              { index: slotCounter++, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+            ],
+          });
+        } else {
+          days.push({
+            id: `day-${fullIso}`,
+            iso: `${mm}-${dd}`,
+            fullIso,
+            label,
+            tag: `Day ${i + 1}`,
+            slots: [
+              { index: slotCounter++, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
+              { index: slotCounter++, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
+              { index: slotCounter++, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+            ],
+          });
+        }
+      }
+      return days;
+    }
+
+    function getAllStudySlotIndices() {
+      const indices = [];
+      getScheduleDays().forEach(day => {
+        day.slots.forEach(slot => {
+          if (slot.type === 'study') indices.push(slot.index);
+        });
+      });
+      return indices;
+    }
+
+    function getSlotMeta(slotIndex) {
+      for (const day of getScheduleDays()) {
+        for (const slot of day.slots) {
+          if (slot.index === slotIndex) {
+            return { dayLabel: day.label, slotLabel: slot.label, time: slot.time };
+          }
+        }
+      }
+      return { dayLabel: 'Schedule', slotLabel: `Slot ${slotIndex + 1}`, time: '' };
     }
 
     /**
      * ============================================================================
-     * CLOUD PERSISTENCE & HISTORY
+     * CLOUD SYNC & AUTHENTICATION (Firebase Auth + Firestore)
      * ============================================================================
      */
-
     function setSyncStatus(status, label) {
       const dot = document.getElementById('sync-dot');
       const text = document.getElementById('sync-label');
       if (!dot || !text) return;
 
-      text.textContent = label;
-      const dotStyles = {
-        synced: 'w-1.5 h-1.5 rounded-full bg-emerald-400',
-        saving: 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse',
-        error: 'w-1.5 h-1.5 rounded-full bg-rose-400',
-        connecting: 'w-1.5 h-1.5 rounded-full bg-zinc-500 animate-pulse',
+      const dotMap = {
+        connecting: 'bg-amber-400 animate-pulse',
+        saving: 'bg-indigo-400 animate-pulse',
+        synced: 'bg-emerald-400',
+        error: 'bg-rose-400',
       };
-      dot.className = dotStyles[status] || dotStyles.connecting;
+      dot.className = `w-1.5 h-1.5 rounded-full ${dotMap[status] || 'bg-zinc-500'}`;
+      text.textContent = label;
     }
 
     function getUserScheduleDocRef() {
       if (!db || !currentUser) return null;
-      if (activeSyncCode) {
-        return doc(db, 'artifacts', appId, 'public', 'data', 'schedules', activeSyncCode);
-      }
       return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'schedule_data', 'main');
+    }
+
+    function showAuthScreen() {
+      document.getElementById('auth-screen')?.classList.remove('hidden');
+      setAuthError('');
+    }
+
+    function hideAuthScreen() {
+      document.getElementById('auth-screen')?.classList.add('hidden');
+    }
+
+    function setAuthError(msg) {
+      const errBox = document.getElementById('auth-error');
+      if (!errBox) return;
+      if (!msg) {
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+        return;
+      }
+      errBox.textContent = msg;
+      errBox.classList.remove('hidden');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const signinTab = document.getElementById('auth-tab-signin');
+      const signupTab = document.getElementById('auth-tab-signup');
+      const submitBtn = document.getElementById('btn-auth-submit');
+      setAuthError('');
+
+      if (mode === 'signup') {
+        signupTab.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        signinTab.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Create Account';
+      } else {
+        signinTab.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        signupTab.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Sign In';
+      }
+    }
+
+    function formatAuthError(error) {
+      const code = error && error.code ? error.code : '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return 'Incorrect email or password. Please try again.';
+      }
+      if (code === 'auth/email-already-in-use') {
+        return 'An account with this email already exists. Switch to Sign In.';
+      }
+      if (code === 'auth/weak-password') {
+        return 'Password should be at least 6 characters.';
+      }
+      if (code === 'auth/popup-closed-by-user') {
+        return 'Sign-in popup was closed before finishing.';
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return 'Enable Google and Email/Password under Firebase Console → Authentication → Sign-in method.';
+      }
+      if (code === 'auth/unauthorized-domain') {
+        return 'Add this domain under Firebase Console → Authentication → Settings → Authorized domains.';
+      }
+      return (error && error.message) ? error.message : 'Sign-in failed. Please try again.';
+    }
+
+    async function handleGoogleSignIn() {
+      if (!auth) {
+        setAuthError('Firebase is not initialized yet.');
+        return;
+      }
+      setAuthError('');
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        console.error('Google sign-in error:', e);
+        setAuthError(formatAuthError(e));
+      }
+    }
+
+    async function handleEmailAuthSubmit(event) {
+      event.preventDefault();
+      if (!auth) {
+        setAuthError('Firebase is not initialized yet.');
+        return;
+      }
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const btn = document.getElementById('btn-auth-submit');
+      setAuthError('');
+      btn.disabled = true;
+      btn.textContent = authMode === 'signup' ? 'Creating account...' : 'Signing in...';
+
+      try {
+        if (authMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, password);
+          showToast('Account created! Welcome to Finals Command Center.', 'success');
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+          showToast('Welcome back!', 'success');
+        }
+      } catch (e) {
+        console.error('Email auth error:', e);
+        setAuthError(formatAuthError(e));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
+      }
+    }
+
+    async function handleSignOut() {
+      if (!auth) return;
+      try {
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        await signOut(auth);
+        closeAccountModal();
+        state = {
+          planMode: 'sample',
+          startDate: '2026-12-23',
+          numDays: 9,
+          items: createInitialItems(),
+          customSubjects: {},
+          skippedSlots: [],
+          currentView: 'schedule',
+          lastRescheduleInfo: null,
+        };
+        historyStack = [];
+        updateUndoButton();
+        render();
+        showToast('Signed out.', 'info');
+      } catch (e) {
+        console.error('Sign out error:', e);
+        showToast('Could not sign out.', 'warn');
+      }
+    }
+
+    function getUserDisplayTag() {
+      if (!currentUser) return 'Saved';
+      if (currentUser.displayName) return currentUser.displayName.split(' ')[0];
+      if (currentUser.email) return currentUser.email.split('@')[0];
+      return 'Saved';
     }
 
     function subscribeToSchedule() {
@@ -693,14 +981,17 @@
 
       setSyncStatus('connecting', 'Syncing...');
 
-      // Subscribe to real-time updates for this schedule
       unsubscribeSnapshot = onSnapshot(
         docRef,
         (snapshot) => {
+          lastCloudError = '';
           if (snapshot.exists()) {
             const data = snapshot.data();
-            if (data && Array.isArray(data.items) && data.items.length > 0) {
+            if (data && Array.isArray(data.items) && !hasPendingCloudWrite) {
               state = {
+                planMode: data.planMode || 'sample',
+                startDate: data.startDate || '2026-12-23',
+                numDays: data.numDays || 9,
                 items: data.items,
                 customSubjects: data.customSubjects && typeof data.customSubjects === 'object' ? data.customSubjects : {},
                 skippedSlots: Array.isArray(data.skippedSlots) ? data.skippedSlots : [],
@@ -710,67 +1001,35 @@
               render();
             }
           }
-          setSyncStatus('synced', activeSyncCode ? `Saved (${activeSyncCode})` : 'Saved');
+          if (hasPendingCloudWrite) {
+            hasPendingCloudWrite = false;
+            saveState();
+            return;
+          }
+          setSyncStatus('synced', `Saved · ${getUserDisplayTag()}`);
         },
         (error) => {
           console.error('Cloud sync listener error:', error);
+          lastCloudError = (error && (error.code || error.message)) || 'Unknown Firestore error';
           setSyncStatus('error', 'Sync Error');
-          showToast('Could not sync with cloud storage.', 'warn');
+          showToast(`Cloud sync failed: ${lastCloudError}`, 'warn');
         }
       );
     }
 
-    function openSyncModal() {
-      const input = document.getElementById('input-sync-code');
-      const hint = document.getElementById('sync-modal-hint');
-      if (input) input.value = activeSyncCode;
-      if (hint) {
-        hint.textContent = db
-          ? activeSyncCode
-            ? `Currently synced to code: "${activeSyncCode}".`
-            : 'Currently using your default private session.'
-          : 'Add your Firebase config to GITHUB_FIREBASE_CONFIG in index.html to enable cloud sync on GitHub Pages.';
-      }
-      document.getElementById('sync-modal').classList.remove('hidden');
-    }
-
-    function closeSyncModal() {
-      document.getElementById('sync-modal').classList.add('hidden');
-    }
-
-    function applySyncCode(event) {
-      event.preventDefault();
-      const raw = document.getElementById('input-sync-code').value.trim();
-      const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '');
-      activeSyncCode = cleaned;
-      closeSyncModal();
-
-      if (!db || !currentUser) {
-        showToast('Cloud sync is offline. Paste your Firebase config in index.html first.', 'warn');
-        return;
-      }
-
-      subscribeToSchedule();
-      showToast(
-        activeSyncCode ? `Switched to Sync Code "${activeSyncCode}".` : 'Switched back to default session.',
-        'success'
-      );
-    }
-
     async function initCloudSync() {
-      setSyncStatus('connecting', 'Syncing...');
+      setSyncStatus('connecting', 'Connecting...');
       try {
         let firebaseConfig = null;
+        const isPreviewEnv = typeof __firebase_config !== 'undefined' && __firebase_config;
 
-        // 1. Prefer built-in preview environment config when available
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        if (isPreviewEnv) {
           firebaseConfig = JSON.parse(__firebase_config);
         } else if (
           GITHUB_FIREBASE_CONFIG &&
           GITHUB_FIREBASE_CONFIG.apiKey &&
           GITHUB_FIREBASE_CONFIG.apiKey !== 'PASTE_YOUR_API_KEY'
         ) {
-          // 2. Fallback to user's own Firebase config when hosted on GitHub Pages
           firebaseConfig = GITHUB_FIREBASE_CONFIG;
         } else {
           setSyncStatus('error', 'Setup Cloud');
@@ -781,34 +1040,52 @@
         auth = getAuth(app);
         db = getFirestore(app);
 
-        // Authenticate FIRST before any database operations
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        currentUser = auth.currentUser;
-        if (!currentUser) {
-          setSyncStatus('error', 'Auth Error');
+          currentUser = auth.currentUser;
+          if (currentUser) {
+            hideAuthScreen();
+            subscribeToSchedule();
+          }
           return;
         }
 
-        subscribeToSchedule();
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user) {
+            hideAuthScreen();
+            subscribeToSchedule();
+          } else {
+            if (unsubscribeSnapshot) {
+              unsubscribeSnapshot();
+              unsubscribeSnapshot = null;
+            }
+            setSyncStatus('connecting', 'Sign In');
+            showAuthScreen();
+          }
+        });
       } catch (e) {
         console.error('Failed to initialize cloud sync:', e);
+        lastCloudError = (e && (e.code || e.message)) || 'Auth/Init failed';
         setSyncStatus('error', 'Offline');
+        showToast(`Cloud connect failed: ${lastCloudError}`, 'warn');
       }
     }
 
     async function saveState() {
-      if (!currentUser || !db) return;
+      if (!currentUser || !db) {
+        hasPendingCloudWrite = true;
+        return;
+      }
       const docRef = getUserScheduleDocRef();
       if (!docRef) return;
 
       setSyncStatus('saving', 'Saving...');
       try {
         await setDoc(docRef, {
+          planMode: state.planMode || 'sample',
+          startDate: state.startDate || '2026-12-23',
+          numDays: state.numDays || 9,
           items: state.items,
           customSubjects: state.customSubjects || {},
           skippedSlots: state.skippedSlots,
@@ -816,281 +1093,122 @@
           lastRescheduleInfo: state.lastRescheduleInfo,
           updatedAt: Date.now(),
         });
-        setSyncStatus('synced', 'Saved');
+        lastCloudError = '';
+        setSyncStatus('synced', `Saved · ${getUserDisplayTag()}`);
       } catch (e) {
         console.error('Failed to save state to cloud:', e);
+        lastCloudError = (e && (e.code || e.message)) || 'Write failed';
         setSyncStatus('error', 'Save Failed');
-        showToast('Failed to save progress to cloud.', 'warn');
+        showToast(`Cloud save failed: ${lastCloudError}`, 'warn');
       }
-    }
-
-    function pushHistory() {
-      historyStack.push(JSON.stringify(state));
-      if (historyStack.length > 20) historyStack.shift();
-      updateUndoButton();
-    }
-
-    function undoLastAction() {
-      if (historyStack.length === 0) return;
-      const prev = historyStack.pop();
-      state = JSON.parse(prev);
-      saveState();
-      updateUndoButton();
-      render();
-      showToast('Reverted last change.', 'info');
-    }
-
-    function updateUndoButton() {
-      const btn = document.getElementById('btn-undo');
-      if (btn) btn.disabled = historyStack.length === 0;
     }
 
     /**
      * ============================================================================
-     * ADAPTIVE RESCHEDULING ENGINE
+     * ADAPTIVE RESCHEDULER ENGINE
      * ============================================================================
-     * When the user marks a block as "Didn't Finish / Missed", we:
-     * 1. Mark that slot as closed/skipped so nothing gets scheduled into the past.
-     * 2. Keep all completed items frozen where they were finished.
-     * 3. Gather all UNCOMPLETED items from the missed slot AND all future slots.
-     * 4. Re-distribute them across the remaining available slots strictly BEFORE
-     *    each subject's exam deadline, balancing workload and preserving order
-     *    (New -> Revision -> Practice).
      */
-
-    function handleMissedSlot(slotIndex) {
-      const slotItems = state.items.filter(item => item.slotIndex === slotIndex && !item.done);
-      if (slotItems.length === 0) {
-        showToast('Everything in this block is already checked off!', 'info');
-        return;
+    function distributeItemsAcrossSlots(items, validSlots, fallbackSlot) {
+      if (items.length === 0) return false;
+      if (validSlots.length === 0) {
+        items.forEach(item => {
+          item.slotIndex = fallbackSlot;
+        });
+        return true; // Crunch warning
       }
 
-      pushHistory();
+      const sorted = [...items].sort((a, b) => a.order - b.order);
+      const totalWeight = sorted.reduce((sum, item) => sum + item.weight, 0);
+      const targetPerSlot = totalWeight / validSlots.length;
 
-      // Mark this slot as skipped so future items don't land here
-      if (!state.skippedSlots.includes(slotIndex)) {
-        state.skippedSlots.push(slotIndex);
-      }
+      let slotCursor = 0;
+      let currentSlotLoad = 0;
 
-      const result = runAdaptiveRescheduler(slotIndex);
-      saveState();
-      render();
+      sorted.forEach((item, idx) => {
+        const remainingItems = sorted.length - idx;
+        const remainingSlots = validSlots.length - slotCursor;
 
-      if (result.crunchSubjects.length > 0) {
-        showToast(
-          `Rescheduled ${result.movedCount} item(s). Tight timeline for ${result.crunchSubjects.join(', ')} — blocks have been combined before the exam.`,
-          'warn'
-        );
-      } else {
-        showToast(`Rescheduled ${result.movedCount} unfinished item(s) across your remaining blocks!`, 'success');
-      }
-    }
-
-    function restoreSkippedSlot(slotIndex) {
-      pushHistory();
-      state.skippedSlots = state.skippedSlots.filter(idx => idx !== slotIndex);
-      runAdaptiveRescheduler(-1);
-      saveState();
-      render();
-      showToast('Slot reopened and schedule re-balanced!', 'success');
-    }
-
-    function runAdaptiveRescheduler(triggerSlotIndex) {
-      // 1. Identify all available study slot indices (0..19) that are NOT skipped
-      //    and are NOT strictly before a skipped slot that had items moved forward.
-      //    Actually, to keep earlier untouched slots intact, we only re-pack slots >= minAffectedSlot
-      //    or any non-skipped slot that still has capacity.
-      const allStudySlots = Array.from({ length: 20 }, (_, i) => i);
-      const openSlots = allStudySlots.filter(idx => !state.skippedSlots.includes(idx));
-
-      // Items that are NOT done AND either:
-      // - were in a skipped slot, OR
-      // - are in a slot > triggerSlotIndex (so we can smoothly ripple-shift everything forward)
-      const itemsToSchedule = state.items.filter(item => {
-        if (item.done) return false;
-        if (state.skippedSlots.includes(item.slotIndex)) return true;
-        if (triggerSlotIndex >= 0 && item.slotIndex > triggerSlotIndex) return true;
-        if (triggerSlotIndex === -1) return true; // full rebalance
-        return false;
+        if (
+          slotCursor < validSlots.length - 1 &&
+          currentSlotLoad > 0 &&
+          (currentSlotLoad + item.weight * 0.5 > targetPerSlot || remainingItems <= remainingSlots - 1)
+        ) {
+          slotCursor++;
+          currentSlotLoad = 0;
+        }
+        item.slotIndex = validSlots[slotCursor];
+        currentSlotLoad += item.weight;
       });
 
-      const movedCount = state.items.filter(
-        item => !item.done && item.slotIndex === triggerSlotIndex
-      ).length;
+      return false;
+    }
 
-      // Available slots for rescheduling: open slots strictly after triggerSlotIndex (or all open slots if rebalancing)
+    function runAdaptiveRescheduler(triggerSlotIndex, includeTriggerSlot = false) {
+      const allStudySlots = getAllStudySlotIndices();
+      const openSlots = allStudySlots.filter(idx => !state.skippedSlots.includes(idx));
       const candidateSlots = openSlots.filter(idx =>
-        triggerSlotIndex >= 0 ? idx > triggerSlotIndex : true
+        includeTriggerSlot ? idx >= triggerSlotIndex : idx > triggerSlotIndex
+      );
+      const fallbackPool = candidateSlots.length > 0 ? candidateSlots : openSlots;
+      const maxSlotIdx = allStudySlots.length > 0 ? allStudySlots[allStudySlots.length - 1] : 0;
+
+      // Only redistribute unfinished items from the triggered slot or later (or any skipped slot)
+      const itemsToSchedule = state.items.filter(
+        item => !item.done && (item.slotIndex >= triggerSlotIndex || state.skippedSlots.includes(item.slotIndex))
       );
 
-      // Helper to distribute a list of items evenly into a target list of slot indices
-      function distributeIntoSlots(items, targetSlots) {
-        if (items.length === 0 || targetSlots.length === 0) return false;
-        // Sort items by natural study order (New -> Revision -> Practice)
-        const sorted = [...items].sort((a, b) => a.order - b.order);
-
-        const totalWeight = sorted.reduce((acc, it) => acc + it.weight, 0);
-        const targetPerSlot = totalWeight / targetSlots.length;
-
-        let currentSlotPtr = 0;
-        let currentSlotWeight = 0;
-
-        sorted.forEach((item, i) => {
-          const remainingItems = sorted.length - i;
-          const remainingSlots = targetSlots.length - currentSlotPtr;
-
-          // Advance to next slot if current slot reached target weight AND we have slots left
-          if (
-            currentSlotWeight > 0 &&
-            currentSlotPtr < targetSlots.length - 1 &&
-            (currentSlotWeight + item.weight * 0.5 > targetPerSlot || remainingItems <= remainingSlots - 1)
-          ) {
-            currentSlotPtr++;
-            currentSlotWeight = 0;
-          }
-
-          item.slotIndex = targetSlots[currentSlotPtr];
-          currentSlotWeight += item.weight;
-        });
-
-        // Crunch check: average weight per slot > 3.4 indicates a heavy/crunch block
-        return targetPerSlot > 3.4;
+      if (itemsToSchedule.length === 0) {
+        return { movedCount: 0, crunchSubjects: [] };
       }
 
-      // Split items by subject
-      const dlItems = itemsToSchedule.filter(i => i.subject === 'DL');
-      const krrItems = itemsToSchedule.filter(i => i.subject === 'KRR');
-      const pcaItems = itemsToSchedule.filter(i => i.subject === 'PCA');
-
-      // Partition candidate slots into the 3 exam phases:
-      // Phase 1: Slots 0..11 (Before DL Exam on Sun Dec 27)
-      // Phase 2: Slots 12..15 (After DL Exam, Before KRR Exam on Tue Dec 29)
-      // Phase 3: Slots 16..19 (After KRR Exam, Before PCA Exam on Thu Dec 31)
-      const phase1Slots = candidateSlots.filter(s => s <= 11);
-      const phase2Slots = candidateSlots.filter(s => s >= 12 && s <= 15);
-      const phase3Slots = candidateSlots.filter(s => s >= 16 && s <= 19);
-
+      const allSubjects = getAllSubjects();
       const crunchSubjects = [];
 
-      // --- ALLOCATE PHASE 1 (Before DL Exam) ---
-      // Determine how many Phase 1 slots DL needs.
-      // Ideal load is ~2.5-3.0 weight per slot. Reserve Sat Dec 26 (slots 9,10,11) primarily for DL if needed.
-      const dlTotalWeight = dlItems.reduce((s, i) => s + i.weight, 0);
-      const krrTotalWeight = krrItems.reduce((s, i) => s + i.weight, 0);
-      const pcaTotalWeight = pcaItems.reduce((s, i) => s + i.weight, 0);
-
-      let dlSlotCount = 0;
-      if (dlItems.length > 0 && phase1Slots.length > 0) {
-        // Reserve enough slots for DL so it doesn't overflow, while leaving some early slots for KRR/PCA if possible
-        const idealDlSlots = Math.ceil(dlTotalWeight / 2.6);
-        // Always give DL at least the last slots before Sunday, capped at all phase1Slots
-        dlSlotCount = Math.min(phase1Slots.length, Math.max(1, idealDlSlots));
-      }
-
-      // Pick which Phase 1 slots go to DL vs KRR/PCA:
-      // Keep the final slots of Phase 1 (Sat Dec 26) for DL, and interleave earlier slots for variety
-      let p1Remaining = [...phase1Slots];
-      const dlAssignedSlots = [];
-
-      // Always allocate from the back of Phase 1 for DL's final review, and spread remaining DL slots
-      if (dlSlotCount === p1Remaining.length) {
-        dlAssignedSlots.push(...p1Remaining);
-        p1Remaining = [];
-      } else if (dlSlotCount > 0) {
-        // Give Sat slots (9, 10, 11) to DL first if available
-        const satSlots = p1Remaining.filter(s => s >= 9);
-        const preSatSlots = p1Remaining.filter(s => s < 9);
-
-        for (const s of satSlots) {
-          if (dlAssignedSlots.length < dlSlotCount) {
-            dlAssignedSlots.push(s);
-          }
-        }
-        // Pick evenly from preSatSlots for remaining DL slots
-        const neededPreSat = dlSlotCount - dlAssignedSlots.length;
-        if (neededPreSat > 0 && preSatSlots.length > 0) {
-          const step = preSatSlots.length / neededPreSat;
-          for (let k = 0; k < neededPreSat; k++) {
-            const pickIdx = Math.min(preSatSlots.length - 1, Math.floor(k * step));
-            const picked = preSatSlots[pickIdx];
-            if (!dlAssignedSlots.includes(picked)) {
-              dlAssignedSlots.push(picked);
-            }
-          }
-          // Fill any tie-break shortfall
-          for (const s of preSatSlots) {
-            if (dlAssignedSlots.length < dlSlotCount && !dlAssignedSlots.includes(s)) {
-              dlAssignedSlots.push(s);
-            }
-          }
+      if (state.planMode === 'sample') {
+        // 1. Deep Learning (Exam Sun Dec 27 -> deadlineSlot 11)
+        const dlItems = itemsToSchedule.filter(i => i.subject === 'DL');
+        if (dlItems.length > 0) {
+          const dlSlots = fallbackPool.filter(s => s <= SUBJECTS.DL.deadlineSlot);
+          const dlCrunch = distributeItemsAcrossSlots(dlItems, dlSlots, Math.min(maxSlotIdx, SUBJECTS.DL.deadlineSlot));
+          if (dlCrunch) crunchSubjects.push('DL');
         }
 
-        dlAssignedSlots.sort((a, b) => a - b);
-        p1Remaining = p1Remaining.filter(s => !dlAssignedSlots.includes(s));
-      }
+        // 2. KRR (Exam Tue Dec 29 -> deadlineSlot 15)
+        const krrItems = itemsToSchedule.filter(i => i.subject === 'KRR');
+        if (krrItems.length > 0) {
+          const krrSlots = fallbackPool.filter(s => s <= SUBJECTS.KRR.deadlineSlot);
+          const krrCrunch = distributeItemsAcrossSlots(krrItems, krrSlots, Math.min(maxSlotIdx, SUBJECTS.KRR.deadlineSlot));
+          if (krrCrunch) crunchSubjects.push('KRR');
+        }
 
-      if (dlItems.length > 0) {
-        if (dlAssignedSlots.length === 0) {
-          // Extreme edge case: user skipped every single slot before DL exam; put in last DL slot (11)
-          dlItems.forEach(i => (i.slotIndex = 11));
-          crunchSubjects.push('DL');
-        } else {
-          const isCrunch = distributeIntoSlots(dlItems, dlAssignedSlots);
-          if (isCrunch) crunchSubjects.push('DL');
+        // 3. PCA (Exam Thu Dec 31 -> deadlineSlot 19)
+        const pcaItems = itemsToSchedule.filter(i => i.subject === 'PCA');
+        if (pcaItems.length > 0) {
+          const pcaSlots = fallbackPool.filter(s => s <= SUBJECTS.PCA.deadlineSlot);
+          const pcaCrunch = distributeItemsAcrossSlots(pcaItems, pcaSlots, Math.min(maxSlotIdx, SUBJECTS.PCA.deadlineSlot));
+          if (pcaCrunch) crunchSubjects.push('PCA');
         }
       }
 
-      // --- ALLOCATE KRR (Remaining Phase 1 + Phase 2) ---
-      // Split p1Remaining between KRR and PCA (preferring KRR slightly since KRR exam is earlier)
-      const krrEarlySlots = [];
-      const pcaEarlySlots = [];
-      p1Remaining.forEach((slot, idx) => {
-        if (krrItems.length > 0 && (idx % 2 === 0 || pcaItems.length === 0)) {
-          krrEarlySlots.push(slot);
-        } else if (pcaItems.length > 0) {
-          pcaEarlySlots.push(slot);
-        } else {
-          krrEarlySlots.push(slot);
-        }
-      });
-
-      const krrSlots = [...krrEarlySlots, ...phase2Slots].sort((a, b) => a - b);
-      if (krrItems.length > 0) {
-        if (krrSlots.length === 0) {
-          krrItems.forEach(i => (i.slotIndex = 15));
-          crunchSubjects.push('KRR');
-        } else {
-          const isCrunch = distributeIntoSlots(krrItems, krrSlots);
-          if (isCrunch) crunchSubjects.push('KRR');
-        }
-      }
-
-      // --- ALLOCATE PCA (PCA Early Slots + Phase 3, plus any unused Phase 2 slots if KRR is already 100% done) ---
-      const unusedPhase2 = krrItems.length === 0 ? phase2Slots : [];
-      const pcaSlots = [...pcaEarlySlots, ...unusedPhase2, ...phase3Slots].sort((a, b) => a - b);
-      if (pcaItems.length > 0) {
-        if (pcaSlots.length === 0) {
-          pcaItems.forEach(i => (i.slotIndex = 19));
-          crunchSubjects.push('PCA');
-        } else {
-          const isCrunch = distributeIntoSlots(pcaItems, pcaSlots);
-          if (isCrunch) crunchSubjects.push('PCA');
-        }
-      }
-
-      // --- ALLOCATE ANY CUSTOM COURSES ---
-      const allSubjects = getAllSubjects();
+      // 4. Custom courses (works in both sample and fresh modes)
       const customKeys = Object.keys(state.customSubjects || {});
       customKeys.forEach(key => {
         const customItems = itemsToSchedule.filter(i => i.subject === key);
         if (customItems.length === 0) return;
         const subj = allSubjects[key];
-        const validSlots = candidateSlots.filter(s => s <= subj.deadlineSlot);
+        const deadline = subj ? Math.min(maxSlotIdx, subj.deadlineSlot) : maxSlotIdx;
+        const validSlots = fallbackPool.filter(s => s <= deadline);
+
         if (validSlots.length === 0) {
-          customItems.forEach(i => (i.slotIndex = Math.max(0, Math.min(19, subj.deadlineSlot))));
-          crunchSubjects.push(subj.short);
+          customItems.forEach(i => {
+            i.slotIndex = Math.max(0, deadline);
+          });
+          crunchSubjects.push(subj ? subj.short : key);
         } else {
-          // Place each custom item into the least-loaded valid slot before its exam
+          // Clear stale slot indices first so load balancing fills the restored slot cleanly
+          customItems.forEach(i => {
+            i.slotIndex = -999;
+          });
           customItems
             .sort((a, b) => a.order - b.order)
             .forEach(item => {
@@ -1110,40 +1228,36 @@
         }
       });
 
-      state.lastRescheduleInfo = {
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        crunchSubjects,
-        skippedCount: state.skippedSlots.length,
-      };
-
-      return { movedCount, crunchSubjects };
+      return { movedCount: itemsToSchedule.length, crunchSubjects };
     }
 
     /**
      * ============================================================================
-     * ADD CHAPTER & NEW COURSE LOGIC (SMART SLOT PLACEMENT)
+     * SMART CHAPTER & COURSE PLACEMENT
      * ============================================================================
      */
-
-    function getSlotMeta(slotIndex) {
-      for (const day of INITIAL_DAYS) {
-        for (const slot of day.slots) {
-          if (slot.index === slotIndex) {
-            return { dayLabel: day.label, slotLabel: slot.label, time: slot.time };
-          }
-        }
-      }
-      return { dayLabel: 'Schedule', slotLabel: `Slot ${slotIndex + 1}`, time: '' };
-    }
-
     function computeDeadlineSlotFromDate(dateStr) {
-      // Map an exam date (YYYY-MM-DD) to the last study slot strictly before that day
-      if (!dateStr) return 19;
-      const parts = dateStr.split('-').map(Number);
-      if (parts.length !== 3) return 19;
-      const [, month, day] = parts;
+      const days = getScheduleDays();
+      const studyIndices = getAllStudySlotIndices();
+      const maxSlot = studyIndices.length > 0 ? studyIndices[studyIndices.length - 1] : 0;
+      if (!dateStr) return maxSlot;
 
-      // Reference window: Dec 23 – Dec 31
+      if (state.planMode === 'fresh') {
+        let lastBefore = 0;
+        for (const day of days) {
+          if (day.fullIso && day.fullIso >= dateStr) break;
+          day.slots.forEach(s => {
+            if (s.type === 'study') lastBefore = s.index;
+          });
+        }
+        return lastBefore;
+      }
+
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return maxSlot;
+      const month = parts[1];
+      const day = parts[2];
+
       if (month === 12) {
         if (day <= 23) return 0;
         if (day === 24) return 2;
@@ -1153,77 +1267,57 @@
         if (day === 28) return 12;
         if (day === 29) return 15;
         if (day === 30) return 16;
-        return 19; // Dec 31+
+        return 19;
       }
-      // Dates in January (after Dec 31) can use any slot up to 19
-      return month < 12 ? 19 : 19;
+      return maxSlot;
     }
 
     function formatShortExamDate(dateStr) {
       if (!dateStr) return 'TBD';
-      const [year, month, day] = dateStr.split('-').map(Number);
-      const d = new Date(year, month - 1, day);
-      if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return dateStr;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
     }
 
-    /**
-     * Scores all open study slots before the course's exam deadline and returns
-     * the single best slot index for the newly added chapter.
-     */
     function findBestSlotForChapter(subjectKey, category) {
       const allSubjects = getAllSubjects();
       const subj = allSubjects[subjectKey];
-      const deadline = subj ? subj.deadlineSlot : 19;
+      const allStudySlots = getAllStudySlotIndices();
+      const maxSlot = allStudySlots.length > 0 ? allStudySlots[allStudySlots.length - 1] : 0;
+      const deadline = subj ? Math.min(maxSlot, subj.deadlineSlot) : maxSlot;
 
-      const allStudySlots = Array.from({ length: 20 }, (_, i) => i);
       const openSlots = allStudySlots.filter(
         idx => idx <= deadline && !state.skippedSlots.includes(idx)
       );
 
       if (openSlots.length === 0) {
-        return Math.max(0, Math.min(19, deadline));
+        return Math.max(0, Math.min(maxSlot, deadline));
       }
 
-      const dlUnfinished = state.items.some(i => i.subject === 'DL' && !i.done);
-
       let bestSlot = openSlots[0];
-      let bestScore = -Infinity;
+      let bestScore = Infinity;
 
-      openSlots.forEach(slotIdx => {
-        const slotItems = state.items.filter(i => i.slotIndex === slotIdx && !i.done);
-        const currentLoad = slotItems.reduce((sum, i) => sum + i.weight, 0);
-        const hasSameSubject = slotItems.some(i => i.subject === subjectKey);
-        const isEmpty = slotItems.length === 0;
+      openSlots.forEach((slotIdx, pos) => {
+        const itemsInSlot = state.items.filter(i => !i.done && i.slotIndex === slotIdx);
+        const load = itemsInSlot.reduce((sum, i) => sum + i.weight, 0);
+        const sameSubjectCount = itemsInSlot.filter(i => i.subject === subjectKey).length;
+        const otherSubjectCount = itemsInSlot.filter(i => i.subject !== subjectKey).length;
 
-        // Base score strongly favors lighter slots
-        let score = 10 - currentLoad * 2.5;
+        let score = load * 2.5;
+        if (sameSubjectCount > 0 && otherSubjectCount === 0) score -= 1.2;
+        if (otherSubjectCount > 0) score += 0.8;
 
-        // Bonus for free/buffer slots
-        if (isEmpty) score += 2.2;
-
-        // Bonus for grouping with the same subject if the block isn't already heavy
-        if (hasSameSubject && currentLoad < 2.6) score += 2.0;
-
-        // Keep Sat Dec 26 (slots 9-11) protected for DL if DL still has unfinished work
-        if (subjectKey !== 'DL' && dlUnfinished && slotIdx >= 9 && slotIdx <= 11) {
-          score -= 3.5;
-        }
-
-        // Category timing preference relative to the deadline
-        const progressRatio = deadline > 0 ? slotIdx / deadline : 0;
+        const progressRatio = openSlots.length > 1 ? pos / (openSlots.length - 1) : 0;
         if (category === 'New') {
-          // Prefer earlier slots so new material is learned well before the exam
-          score += (1 - progressRatio) * 1.4;
+          score += progressRatio * 1.4;
         } else if (category === 'Practice') {
-          // Prefer slots closer to the exam
-          score += progressRatio * 1.6;
-        } else if (category === 'Revision') {
-          // Slight preference for mid-to-late slots
-          score += (1 - Math.abs(progressRatio - 0.65)) * 1.2;
+          score += (1 - progressRatio) * 1.6;
+        } else {
+          score += Math.abs(progressRatio - 0.6) * 0.8;
         }
 
-        if (score > bestScore) {
+        if (score < bestScore) {
           bestScore = score;
           bestSlot = slotIdx;
         }
@@ -1232,12 +1326,128 @@
       return bestSlot;
     }
 
+    /**
+     * ============================================================================
+     * USER INTERACTIONS & MODAL HANDLERS
+     * ============================================================================
+     */
+    function toggleProgressPanel() {
+      isProgressExpanded = !isProgressExpanded;
+      const panel = document.getElementById('progress-panel');
+      const chevron = document.getElementById('progress-chevron');
+      if (panel) panel.classList.toggle('hidden', !isProgressExpanded);
+      if (chevron) chevron.classList.toggle('rotate-180', isProgressExpanded);
+    }
+
+    function switchView(viewName) {
+      state.currentView = viewName;
+      saveState();
+      renderViewTabs();
+    }
+
+    function toggleItem(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      pushHistory();
+      const slotItemsBefore = state.items.filter(i => i.slotIndex === item.slotIndex);
+      const wasSlotDone = slotItemsBefore.length > 0 && slotItemsBefore.every(i => i.done);
+
+      item.done = !item.done;
+
+      const isSlotDoneNow = slotItemsBefore.length > 0 && slotItemsBefore.every(i => i.done);
+      saveState();
+      render();
+
+      if (!wasSlotDone && isSlotDoneNow) {
+        showToast('Block completed & moved to Finished!', 'success');
+      } else if (wasSlotDone && !isSlotDoneNow) {
+        showToast('Block moved back to active schedule.', 'info');
+      }
+    }
+
+    function toggleEntireSlot(slotIndex) {
+      const slotItems = state.items.filter(i => i.slotIndex === slotIndex);
+      if (slotItems.length === 0) return;
+      pushHistory();
+      const allDone = slotItems.every(i => i.done);
+      slotItems.forEach(i => {
+        i.done = !allDone;
+      });
+      saveState();
+      render();
+      showToast(
+        allDone ? 'Block moved back to active schedule.' : 'Block completed & moved to Finished!',
+        allDone ? 'info' : 'success'
+      );
+    }
+
+    function switchArchiveSubTab(subTab) {
+      archiveSubTab = subTab === 'missed' ? 'missed' : 'finished';
+      renderArchiveView();
+    }
+
+    function handleMissedSlot(slotIndex) {
+      pushHistory();
+      if (!state.skippedSlots.includes(slotIndex)) {
+        state.skippedSlots.push(slotIndex);
+      }
+      const result = runAdaptiveRescheduler(slotIndex);
+      const meta = getSlotMeta(slotIndex);
+      let msg = `Closed ${meta.dayLabel} (${meta.slotLabel}) and rescheduled ${result.movedCount} remaining item(s) before their exams.`;
+      if (result.crunchSubjects.length > 0) {
+        msg += ` Tight window for: ${result.crunchSubjects.join(', ')}.`;
+      }
+      state.lastRescheduleInfo = msg;
+      saveState();
+      render();
+      showToast(msg, result.crunchSubjects.length > 0 ? 'warn' : 'info');
+    }
+
+    function restoreSkippedSlot(slotIndex) {
+      pushHistory();
+      state.skippedSlots = state.skippedSlots.filter(idx => idx !== slotIndex);
+      const result = runAdaptiveRescheduler(slotIndex, true);
+      const meta = getSlotMeta(slotIndex);
+      state.lastRescheduleInfo = result.movedCount > 0
+        ? `Restored ${meta.dayLabel} (${meta.slotLabel}) and rebalanced ${result.movedCount} remaining item(s) across your open blocks.`
+        : null;
+      saveState();
+      render();
+      showToast(
+        result.movedCount > 0
+          ? `Restored ${meta.dayLabel} (${meta.slotLabel}) back into your schedule!`
+          : 'Study block restored.',
+        'success'
+      );
+    }
+
+    function dismissRescheduleBanner() {
+      state.lastRescheduleInfo = null;
+      saveState();
+      renderRescheduleBanner();
+    }
+
+    function undoLastAction() {
+      if (historyStack.length === 0) return;
+      const previous = historyStack.pop();
+      state = JSON.parse(previous);
+      updateUndoButton();
+      saveState();
+      render();
+      showToast('Undid last action.', 'info');
+    }
+
     function populateCourseDropdown(selectedKey = null) {
       const select = document.getElementById('input-course-select');
       if (!select) return;
       const allSubjects = getAllSubjects();
-      select.innerHTML = Object.values(allSubjects)
-        .map(s => `<option value="${s.id}">${s.name} (${s.short}) — Exam: ${s.examDate}</option>`)
+      const list = Object.values(allSubjects);
+      if (list.length === 0) {
+        select.innerHTML = `<option value="">No courses yet — create one below</option>`;
+        return;
+      }
+      select.innerHTML = list
+        .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.short)}) — Exam: ${escapeHtml(s.examDate)}</option>`)
         .join('');
       if (selectedKey && allSubjects[selectedKey]) {
         select.value = selectedKey;
@@ -1245,13 +1455,31 @@
     }
 
     function openAddModal() {
-      isAddingNewCourse = false;
-      document.getElementById('new-course-fields').classList.add('hidden');
-      document.getElementById('input-course-select').disabled = false;
-      document.getElementById('input-course-select').classList.remove('opacity-50');
-      document.getElementById('btn-toggle-new-course').textContent = '+ New Course';
+      const hasCourses = Object.keys(getAllSubjects()).length > 0;
+      isAddingNewCourse = !hasCourses;
       document.getElementById('add-chapter-form').reset();
       populateCourseDropdown();
+
+      const box = document.getElementById('new-course-fields');
+      const select = document.getElementById('input-course-select');
+      const btn = document.getElementById('btn-toggle-new-course');
+      const dateInput = document.getElementById('input-new-course-date');
+      if (dateInput && state.planMode === 'fresh' && state.startDate) {
+        dateInput.value = state.startDate;
+      }
+
+      if (isAddingNewCourse) {
+        box.classList.remove('hidden');
+        select.disabled = true;
+        select.classList.add('opacity-50');
+        btn.textContent = hasCourses ? 'Use Existing Course' : 'Creating First Course';
+      } else {
+        box.classList.add('hidden');
+        select.disabled = false;
+        select.classList.remove('opacity-50');
+        btn.textContent = '+ New Course';
+      }
+
       document.getElementById('add-modal').classList.remove('hidden');
       setTimeout(() => document.getElementById('input-chapter-title')?.focus(), 50);
     }
@@ -1261,6 +1489,8 @@
     }
 
     function toggleNewCourseFields() {
+      const hasCourses = Object.keys(getAllSubjects()).length > 0;
+      if (!hasCourses) return;
       isAddingNewCourse = !isAddingNewCourse;
       const box = document.getElementById('new-course-fields');
       const select = document.getElementById('input-course-select');
@@ -1271,7 +1501,6 @@
         select.disabled = true;
         select.classList.add('opacity-50');
         btn.textContent = 'Use Existing Course';
-        document.getElementById('input-new-course-name')?.focus();
       } else {
         box.classList.add('hidden');
         select.disabled = false;
@@ -1282,129 +1511,79 @@
 
     function handleAddChapterSubmit(event) {
       event.preventDefault();
-      const titleInput = document.getElementById('input-chapter-title');
-      const title = titleInput.value.trim();
+      const title = document.getElementById('input-chapter-title').value.trim();
+      const category = document.getElementById('input-chapter-category').value;
       if (!title) return;
 
-      const categoryEl = document.querySelector('input[name="chapter-category"]:checked');
-      const category = categoryEl ? categoryEl.value : 'New';
-
-      let subjectKey = document.getElementById('input-course-select').value;
-
       pushHistory();
+      let courseKey = document.getElementById('input-course-select').value;
 
       if (isAddingNewCourse) {
-        const courseName = document.getElementById('input-new-course-name').value.trim();
-        const shortInput = document.getElementById('input-new-course-short').value.trim().toUpperCase();
-        const examDateStr = document.getElementById('input-new-course-date').value;
+        const name = document.getElementById('input-new-course-name').value.trim();
+        const shortRaw = document.getElementById('input-new-course-short').value.trim().toUpperCase();
+        const examIso = document.getElementById('input-new-course-date').value;
 
-        if (!courseName) {
-          showToast('Please enter a name for the new course.', 'warn');
-          historyStack.pop();
-          updateUndoButton();
-          return;
-        }
-        if (!examDateStr) {
-          showToast('Please choose the Final Exam date for the new course.', 'warn');
+        if (!name || !examIso) {
+          showToast('Please enter a course name and its Final Exam Date.', 'warn');
           historyStack.pop();
           updateUndoButton();
           return;
         }
 
-        // Generate a clean short code if left empty
-        const autoShort =
-          shortInput ||
-          courseName
-            .split(/\s+/)
-            .map(w => w[0])
-            .join('')
-            .toUpperCase()
-            .slice(0, 4) ||
-          'NEW';
+        const short = shortRaw || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'CRS';
+        courseKey = `CUSTOM_${Date.now()}`;
+        const colorIndex = Object.keys(state.customSubjects || {}).length % CUSTOM_COLOR_PALETTE.length;
 
-        const existingKeys = Object.keys(getAllSubjects());
-        let uniqueId = autoShort.replace(/[^A-Z0-9]/g, '') || 'COURSE';
-        let suffix = 2;
-        while (existingKeys.includes(uniqueId)) {
-          uniqueId = `${autoShort}${suffix++}`;
-        }
-
-        const customCount = Object.keys(state.customSubjects || {}).length;
-        const colorTheme = CUSTOM_COLOR_PALETTE[customCount % CUSTOM_COLOR_PALETTE.length];
-
-        if (!state.customSubjects) state.customSubjects = {};
-        state.customSubjects[uniqueId] = {
-          id: uniqueId,
-          name: courseName,
-          short: autoShort,
-          examDate: formatShortExamDate(examDateStr),
-          examIso: examDateStr,
-          deadlineSlot: computeDeadlineSlotFromDate(examDateStr),
-          color: colorTheme,
+        state.customSubjects = state.customSubjects || {};
+        state.customSubjects[courseKey] = {
+          id: courseKey,
+          name,
+          short,
+          examIso,
+          examDate: formatShortExamDate(examIso),
+          deadlineSlot: computeDeadlineSlotFromDate(examIso),
+          color: CUSTOM_COLOR_PALETTE[colorIndex],
         };
-        subjectKey = uniqueId;
       }
 
-      const bestSlot = findBestSlotForChapter(subjectKey, category);
-      const subjectItems = state.items.filter(i => i.subject === subjectKey);
-      const maxOrder = subjectItems.reduce((max, i) => Math.max(max, i.order || 0), 0);
-      const defaultWeight = category === 'Revision' ? 0.7 : category === 'Practice' ? 1.5 : 1.2;
+      if (!courseKey) {
+        showToast('Please select or create a course first.', 'warn');
+        historyStack.pop();
+        updateUndoButton();
+        return;
+      }
 
-      const newItem = {
-        id: `${subjectKey.toLowerCase()}-${Date.now()}`,
-        subject: subjectKey,
+      const bestSlot = findBestSlotForChapter(courseKey, category);
+      const weight = category === 'New' ? 1.3 : category === 'Practice' ? 1.5 : 0.7;
+      const existingOrder = state.items.filter(i => i.subject === courseKey).length + 1;
+
+      state.items.push({
+        id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        subject: courseKey,
         title,
         category,
-        weight: defaultWeight,
-        order: maxOrder + 1,
+        weight,
+        order: existingOrder,
         slotIndex: bestSlot,
         done: false,
-      };
+      });
 
-      state.items.push(newItem);
+      const meta = getSlotMeta(bestSlot);
       saveState();
       closeAddModal();
       render();
-
-      const slotMeta = getSlotMeta(bestSlot);
-      showToast(`Added "${title}" to ${slotMeta.dayLabel} · ${slotMeta.slotLabel}!`, 'success');
-    }
-
-    /**
-     * ============================================================================
-     * USER INTERACTIONS (CHECK / UNCHECK / COMPLETE BLOCK)
-     * ============================================================================
-     */
-
-    function toggleItem(itemId) {
-      pushHistory();
-      const item = state.items.find(i => i.id === itemId);
-      if (!item) return;
-      item.done = !item.done;
-      saveState();
-      render();
-    }
-
-    function toggleEntireSlot(slotIndex) {
-      pushHistory();
-      const slotItems = state.items.filter(i => i.slotIndex === slotIndex);
-      if (slotItems.length === 0) return;
-      const allDone = slotItems.every(i => i.done);
-      slotItems.forEach(i => (i.done = !allDone));
-      saveState();
-      render();
-      if (!allDone) {
-        showToast('Block completed! Nice work.', 'success');
-      }
-    }
-
-    function switchView(viewName) {
-      state.currentView = viewName;
-      saveState();
-      render();
+      showToast(`Added "${title}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
     }
 
     function openResetModal() {
+      const startInput = document.getElementById('input-fresh-start');
+      const daysInput = document.getElementById('input-fresh-days');
+      if (startInput) {
+        startInput.value = state.planMode === 'fresh' ? state.startDate : new Date().toISOString().slice(0, 10);
+      }
+      if (daysInput) {
+        daysInput.value = state.numDays || 9;
+      }
       document.getElementById('reset-modal').classList.remove('hidden');
     }
 
@@ -1412,9 +1591,33 @@
       document.getElementById('reset-modal').classList.add('hidden');
     }
 
+    function confirmStartFresh() {
+      const startDate = document.getElementById('input-fresh-start').value || new Date().toISOString().slice(0, 10);
+      const numDays = Math.max(3, Math.min(21, Number(document.getElementById('input-fresh-days').value) || 9));
+      pushHistory();
+      state = {
+        planMode: 'fresh',
+        startDate,
+        numDays,
+        items: [],
+        customSubjects: {},
+        skippedSlots: [],
+        currentView: 'schedule',
+        lastRescheduleInfo: null,
+      };
+      saveState();
+      closeResetModal();
+      render();
+      showToast('Started a fresh schedule! Add your first course & chapter.', 'success');
+      openAddModal();
+    }
+
     function confirmReset() {
       pushHistory();
       state = {
+        planMode: 'sample',
+        startDate: '2026-12-23',
+        numDays: 9,
         items: createInitialItems(),
         customSubjects: {},
         skippedSlots: [],
@@ -1424,42 +1627,84 @@
       saveState();
       closeResetModal();
       render();
-      showToast('Schedule reset to original night-owl plan.', 'info');
+      showToast('Schedule reset to sample night-owl plan.', 'info');
     }
 
-    /**
-     * Copies a clean text summary of finished & remaining chapters so the user
-     * can also paste it into chat anytime for extra coaching or quizzes.
-     */
+    function openAccountModal() {
+      const emailEl = document.getElementById('account-user-email');
+      const hintEl = document.getElementById('account-sync-hint');
+      const signOutBtn = document.getElementById('btn-sign-out');
+      const openAuthBtn = document.getElementById('btn-open-auth');
+
+      if (currentUser) {
+        emailEl.textContent = currentUser.email || currentUser.displayName || 'Preview Session User';
+        const isPreviewToken = typeof __initial_auth_token !== 'undefined' && __initial_auth_token;
+        signOutBtn.classList.toggle('hidden', Boolean(isPreviewToken));
+        openAuthBtn.classList.add('hidden');
+        if (lastCloudError) {
+          hintEl.textContent = `Firebase error: ${lastCloudError}. Check Firestore Rules.`;
+          hintEl.className = 'text-[11px] text-rose-400 pt-1';
+        } else {
+          hintEl.textContent = 'Your schedule is privately backed up to your account.';
+          hintEl.className = 'text-[11px] text-emerald-400 pt-1';
+        }
+      } else {
+        emailEl.textContent = 'Not signed in';
+        hintEl.textContent = lastCloudError || 'Sign in to save your progress to the cloud.';
+        hintEl.className = 'text-[11px] text-zinc-400 pt-1';
+        signOutBtn.classList.add('hidden');
+        openAuthBtn.classList.remove('hidden');
+      }
+
+      document.getElementById('account-modal').classList.remove('hidden');
+    }
+
+    function closeAccountModal() {
+      document.getElementById('account-modal').classList.add('hidden');
+    }
+
     function copyStatusSummary() {
       const allSubjects = getAllSubjects();
-      const lines = ['📚 Finals Progress Update:'];
-      Object.keys(allSubjects).forEach(subj => {
-        const subItems = state.items.filter(i => i.subject === subj);
-        const done = subItems.filter(i => i.done).length;
-        const remaining = subItems.filter(i => !i.done).map(i => i.title);
-        lines.push(`\n${allSubjects[subj].name} (${done}/${subItems.length} done):`);
-        if (remaining.length === 0) {
-          lines.push('  ✅ All chapters completed!');
-        } else {
-          lines.push('  Remaining: ' + remaining.join(', '));
-        }
+      const lines = ['Finals Study Status:'];
+      Object.values(allSubjects).forEach(subj => {
+        const list = state.items.filter(i => i.subject === subj.id);
+        const done = list.filter(i => i.done).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+        lines.push(`- ${subj.short} (${subj.examDate}): ${done}/${list.length} (${pct}%)`);
       });
+      const remaining = state.items.filter(i => !i.done).slice(0, 5);
+      if (remaining.length > 0) {
+        lines.push('Next up:');
+        remaining.forEach(item => {
+          const meta = getSlotMeta(item.slotIndex);
+          lines.push(`  • ${item.title} [${meta.dayLabel} ${meta.slotLabel}]`);
+        });
+      }
 
       const text = lines.join('\n');
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('Status copied to clipboard!', 'success'))
+          .catch(() => fallbackCopyText(text));
+      } else {
+        fallbackCopyText(text);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
       try {
         document.execCommand('copy');
-        showToast('Progress summary copied to clipboard!', 'success');
-      } catch (err) {
+        showToast('Status copied to clipboard!', 'success');
+      } catch (e) {
         showToast('Could not copy automatically.', 'warn');
       }
-      document.body.removeChild(textarea);
+      document.body.removeChild(ta);
     }
 
     /**
@@ -1467,445 +1712,572 @@
      * RENDERING FUNCTIONS
      * ============================================================================
      */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
-    function render() {
-      renderProgressSummary();
-      renderSubjectLegend();
-      renderViewTabs();
-      renderStatusBanner();
-      if (state.currentView === 'schedule') {
-        document.getElementById('view-schedule').classList.remove('hidden');
-        document.getElementById('view-checklist').classList.add('hidden');
-        renderScheduleView();
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colorMap = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colorMap[type] || colorMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function renderProgressCards() {
+      const allSubjects = getAllSubjects();
+      const list = Object.values(allSubjects);
+      const totalItems = state.items.length;
+      const doneItems = state.items.filter(i => i.done).length;
+      const overallPct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+
+      const toggleLabel = document.getElementById('progress-toggle-label');
+      if (toggleLabel) toggleLabel.textContent = `Progress (${overallPct}%)`;
+
+      const summaryText = document.getElementById('overall-summary-text');
+      if (summaryText) summaryText.textContent = `${doneItems} of ${totalItems} completed (${overallPct}%)`;
+
+      renderArchiveButtonCounts();
+
+      const container = document.getElementById('progress-cards');
+      if (!container) return;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-xs text-zinc-400 py-2">No courses added yet. Tap <strong>+ Add</strong> to create your first course.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(subj => {
+        const items = state.items.filter(i => i.subject === subj.id);
+        const done = items.filter(i => i.done).length;
+        const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
+        return `
+          <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0 ${subj.color.dot}"></span>
+                <span class="text-xs font-bold text-white truncate">${escapeHtml(subj.short)}</span>
+                <span class="text-[11px] text-zinc-400 truncate">· ${escapeHtml(subj.examDate)}</span>
+              </div>
+              <span class="text-xs font-semibold ${subj.color.text} shrink-0">${pct}% <span class="text-zinc-500 font-normal">(${done}/${items.length})</span></span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+              <div class="h-full rounded-full ${subj.color.bar} transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRescheduleBanner() {
+      const banner = document.getElementById('reschedule-banner');
+      const text = document.getElementById('reschedule-banner-text');
+      if (!banner || !text) return;
+
+      if (state.lastRescheduleInfo) {
+        text.textContent = state.lastRescheduleInfo;
+        banner.classList.remove('hidden');
       } else {
-        document.getElementById('view-schedule').classList.add('hidden');
-        document.getElementById('view-checklist').classList.remove('hidden');
-        renderChecklistView();
+        banner.classList.add('hidden');
       }
     }
 
     function renderViewTabs() {
-      const schedBtn = document.getElementById('tab-schedule');
-      const listBtn = document.getElementById('tab-checklist');
-      if (!schedBtn || !listBtn) return;
+      const scheduleTab = document.getElementById('tab-schedule');
+      const checklistTab = document.getElementById('tab-checklist');
+      const archiveTab = document.getElementById('tab-archive');
+      const scheduleView = document.getElementById('view-schedule');
+      const checklistView = document.getElementById('view-checklist');
+      const archiveView = document.getElementById('view-archive');
 
-      if (state.currentView === 'schedule') {
-        schedBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm';
-        listBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200';
-      } else {
-        listBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition bg-zinc-800 text-white shadow-sm';
-        schedBtn.className = 'px-4 py-1.5 text-xs font-semibold rounded-lg transition text-zinc-400 hover:text-zinc-200';
+      const activeView = ['schedule', 'checklist', 'archive'].includes(state.currentView)
+        ? state.currentView
+        : 'schedule';
+
+      const activeClass = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+      const inactiveClass = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+
+      scheduleTab.className = activeView === 'schedule' ? activeClass : inactiveClass;
+      checklistTab.className = activeView === 'checklist' ? activeClass : inactiveClass;
+      archiveTab.className = `inline-flex items-center gap-1.5 ${activeView === 'archive' ? activeClass : inactiveClass}`;
+
+      scheduleView.classList.toggle('hidden', activeView !== 'schedule');
+      checklistView.classList.toggle('hidden', activeView !== 'checklist');
+      archiveView.classList.toggle('hidden', activeView !== 'archive');
+    }
+
+    function renderCategoryBadge(category) {
+      if (category === 'New') {
+        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">New</span>`;
       }
+      if (category === 'Practice') {
+        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">Practice</span>`;
+      }
+      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/70">Revision</span>`;
     }
 
-    function renderSubjectLegend() {
-      const container = document.getElementById('subject-legend');
+    function getFinishedSlots() {
+      const result = [];
+      getScheduleDays().forEach(day => {
+        day.slots.forEach(slot => {
+          if (slot.type !== 'study') return;
+          if (state.skippedSlots.includes(slot.index)) return;
+          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
+          if (slotItems.length > 0 && slotItems.every(i => i.done)) {
+            result.push({ day, slot, items: slotItems });
+          }
+        });
+      });
+      return result;
+    }
+
+    function getMissedSlots() {
+      const result = [];
+      getScheduleDays().forEach(day => {
+        day.slots.forEach(slot => {
+          if (slot.type !== 'study') return;
+          if (state.skippedSlots.includes(slot.index)) {
+            result.push({ day, slot });
+          }
+        });
+      });
+      return result;
+    }
+
+    function renderArchiveButtonCounts() {
+      const finishedCount = getFinishedSlots().length;
+      const missedCount = getMissedSlots().length;
+      const totalBadge = document.getElementById('archive-total-count');
+      if (totalBadge) totalBadge.textContent = String(finishedCount + missedCount);
+    }
+
+    function renderArchiveView() {
+      const container = document.getElementById('view-archive');
       if (!container) return;
-      const allSubjects = getAllSubjects();
-      container.innerHTML = Object.values(allSubjects)
-        .map(
-          subj => `
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900/80 border border-zinc-800">
-              <span class="w-2 h-2 rounded-full ${subj.color.dot}"></span> ${subj.short} (${subj.examDate})
-            </span>
-          `
-        )
-        .join('');
-    }
-
-    function renderProgressSummary() {
-      const totalItems = state.items.length;
-      const totalDone = state.items.filter(i => i.done).length;
-      const overallPct = totalItems ? Math.round((totalDone / totalItems) * 100) : 0;
-      const pill = document.getElementById('overall-pct-pill');
-      if (pill) pill.textContent = `${overallPct}%`;
 
       const allSubjects = getAllSubjects();
-      const container = document.getElementById('progress-summary');
-      container.innerHTML = Object.keys(allSubjects)
-        .map(key => {
-          const subj = allSubjects[key];
-          const items = state.items.filter(i => i.subject === key);
-          const doneCount = items.filter(i => i.done).length;
-          const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+      const finished = getFinishedSlots();
+      const missed = getMissedSlots();
 
-          return `
-            <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5">
-              <div class="flex items-center justify-between text-xs mb-1.5">
-                <span class="font-semibold text-zinc-200 flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full ${subj.color.dot}"></span>
-                  ${subj.short}
-                  <span class="text-[11px] font-normal text-zinc-500">· ${subj.examDate}</span>
-                </span>
-                <span class="font-semibold ${subj.color.accentText}">${pct}% <span class="text-zinc-500 font-normal">(${doneCount}/${items.length})</span></span>
-              </div>
-              <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                <div class="h-full ${subj.color.bar} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
-              </div>
+      const subTabsHtml = `
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="switchArchiveSubTab('finished')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition ${
+              archiveSubTab === 'finished'
+                ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40'
+                : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+            }">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>Finished (${finished.length})</span>
+          </button>
+          <button type="button" onclick="switchArchiveSubTab('missed')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition ${
+              archiveSubTab === 'missed'
+                ? 'bg-rose-950/40 text-rose-300 border-rose-500/40'
+                : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
+            }">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+            <span>Missed (${missed.length})</span>
+          </button>
+        </div>
+      `;
+
+      let contentHtml = '';
+
+      if (archiveSubTab === 'finished') {
+        if (finished.length === 0) {
+          contentHtml = `
+            <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
+              <p class="text-xs text-zinc-400">No finished blocks yet. Completed blocks will automatically move here.</p>
             </div>
           `;
-        })
-        .join('');
-    }
+        } else {
+          contentHtml = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + finished.map(({ day, slot, items }) => {
+            const subjectTags = [...new Set(items.map(i => i.subject))]
+              .map(key => {
+                const s = allSubjects[key];
+                if (!s) return '';
+                return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>`;
+              })
+              .join(' ');
 
-    function renderStatusBanner() {
-      const banner = document.getElementById('status-banner');
-      const info = state.lastRescheduleInfo;
-
-      if (!info || info.skippedCount === 0) {
-        banner.classList.add('hidden');
-        return;
-      }
-
-      banner.classList.remove('hidden');
-      if (info.crunchSubjects && info.crunchSubjects.length > 0) {
-        banner.className =
-          'mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3 bg-amber-950/30 border-amber-500/30 text-amber-200';
-        banner.innerHTML = `
-          <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-          </svg>
-          <div>
-            <p class="font-semibold text-amber-300">Schedule Adapted (Crunch Mode Active for ${info.crunchSubjects.join(', ')})</p>
-            <p class="text-amber-200/80 mt-0.5">You have ${info.skippedCount} skipped block(s). Remaining chapters were compressed into your remaining slots before each exam so nothing gets missed.</p>
-          </div>
-        `;
+            return `
+              <div class="rounded-2xl bg-emerald-950/15 border border-emerald-500/30 p-4 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 class="text-xs font-bold text-white">${escapeHtml(day.label)} · ${escapeHtml(slot.label)}</h4>
+                      <p class="text-[11px] text-zinc-400">${escapeHtml(slot.time)}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1 justify-end">${subjectTags}</div>
+                  </div>
+                  <ul class="space-y-1.5 mt-3">
+                    ${items.map(item => `
+                      <li class="flex items-start gap-2">
+                        <input type="checkbox" checked onchange="toggleItem('${item.id}')"
+                          class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500/40 cursor-pointer shrink-0" />
+                        <span class="text-xs text-zinc-400 line-through cursor-pointer" onclick="toggleItem('${item.id}')">${escapeHtml(item.title)}</span>
+                      </li>
+                    `).join('')}
+                  </ul>
+                </div>
+                <div class="mt-3.5 pt-2.5 border-t border-zinc-800/80 flex justify-end">
+                  <button type="button" onclick="toggleEntireSlot(${slot.index})"
+                    class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+                    Move Back to Schedule
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('') + `</div>`;
+        }
       } else {
-        banner.className =
-          'mb-5 rounded-xl p-3.5 border text-xs sm:text-sm flex items-start gap-3 bg-indigo-950/30 border-indigo-500/30 text-indigo-200';
-        banner.innerHTML = `
-          <svg class="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          <div>
-            <p class="font-semibold text-indigo-300">Auto-Rescheduled at ${info.timestamp}</p>
-            <p class="text-indigo-200/80 mt-0.5">Adjusted around ${info.skippedCount} missed block(s). All remaining chapters still fit comfortably before your finals.</p>
-          </div>
-        `;
+        if (missed.length === 0) {
+          contentHtml = `
+            <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
+              <p class="text-xs text-zinc-400">No missed or skipped blocks. Blocks you mark as <span class="text-rose-400 font-medium">Didn't Finish</span> will appear here.</p>
+            </div>
+          `;
+        } else {
+          contentHtml = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + missed.map(({ day, slot }) => `
+            <div class="rounded-2xl bg-zinc-900/60 border border-dashed border-rose-500/35 p-4 flex items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h4 class="text-xs font-bold text-zinc-300 line-through">${escapeHtml(day.label)} · ${escapeHtml(slot.label)}</h4>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-950/60 text-rose-300 border border-rose-500/30">Missed</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
+              </div>
+              <button type="button" onclick="restoreSkippedSlot(${slot.index})"
+                class="px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition shrink-0">
+                Restore Block
+              </button>
+            </div>
+          `).join('') + `</div>`;
+        }
       }
+
+      container.innerHTML = subTabsHtml + contentHtml;
     }
 
     function renderScheduleView() {
       const allSubjects = getAllSubjects();
       const container = document.getElementById('view-schedule');
-      container.innerHTML = INITIAL_DAYS.map(day => {
-        const isExamDay = Boolean(day.examSubject);
+      const days = getScheduleDays();
+
+      // Locate the closest undone study block so it always sits right at the top
+      let earliestUndoneSlotIndex = Infinity;
+      let earliestUndoneDayIndex = Infinity;
+
+      days.forEach((day, dIdx) => {
+        day.slots.forEach(slot => {
+          if (slot.type !== 'study') return;
+          if (state.skippedSlots.includes(slot.index)) return;
+          const hasUndone = state.items.some(i => i.slotIndex === slot.index && !i.done);
+          if (hasUndone && slot.index < earliestUndoneSlotIndex) {
+            earliestUndoneSlotIndex = slot.index;
+            earliestUndoneDayIndex = dIdx;
+          }
+        });
+      });
+
+      const emptyBanner =
+        state.planMode === 'fresh' && state.items.length === 0
+          ? `
+            <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-emerald-300">Your fresh schedule is ready!</h2>
+                <p class="text-xs text-zinc-400 mt-1">Add your first course, its final exam date, and chapters—we'll automatically place them in the best study blocks.</p>
+              </div>
+              <button type="button" onclick="openAddModal()"
+                class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shrink-0">
+                + Add First Chapter
+              </button>
+            </div>
+          `
+          : '';
+
+      const allDoneBanner =
+        state.items.length > 0 && earliestUndoneSlotIndex === Infinity
+          ? `
+            <div class="rounded-2xl bg-emerald-950/25 border border-emerald-500/35 p-6 text-center space-y-3">
+              <h2 class="text-base font-bold text-emerald-300">All study blocks completed!</h2>
+              <p class="text-xs text-zinc-400">Every active chapter is checked off. You can review completed blocks anytime in the Finished &amp; Missed tab.</p>
+              <button type="button" onclick="switchView('archive')"
+                class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                View Finished Blocks
+              </button>
+            </div>
+          `
+          : '';
+
+      const visibleDaysHtml = days.map((day, dIdx) => {
+        // Hide past days that sit strictly before the closest undone block
+        if (earliestUndoneDayIndex !== Infinity && dIdx < earliestUndoneDayIndex) {
+          return '';
+        }
+
+        const isExamDay = Boolean(day.examSubject && allSubjects[day.examSubject]);
         const dayHeaderAccent = isExamDay
           ? allSubjects[day.examSubject].color.badge
           : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/80';
 
-        // Check if any custom course has its Final Exam on this day
         const customExamsToday = Object.values(state.customSubjects || {}).filter(
-          s => s.examIso && s.examIso.endsWith(day.iso)
+          s => s.id !== day.examSubject && s.examIso && (day.fullIso ? s.examIso === day.fullIso : s.examIso.endsWith(day.iso))
         );
 
-        const slotsHtml = day.slots
-          .map(slot => {
-            // Fixed Exam Slot
-            if (slot.type === 'exam') {
-              const subj = allSubjects[slot.subject];
-              return `
-                <div class="rounded-xl p-4 border ${subj.color.border} bg-zinc-900/60 flex flex-col justify-between">
-                  <div>
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                      <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${subj.color.badge}">EXAM</span>
-                    </div>
-                    <h3 class="text-sm font-bold text-white">${slot.time}</h3>
-                    <p class="text-xs text-zinc-400 mt-1">Focus, stay calm, and trust your prep.</p>
-                  </div>
-                </div>
-              `;
-            }
+        const visibleSlots = day.slots.filter(slot => {
+          if (slot.type !== 'study') {
+            return earliestUndoneSlotIndex !== Infinity || state.items.length === 0;
+          }
+          if (state.skippedSlots.includes(slot.index)) return false;
+          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
+          const isFinished = slotItems.length > 0 && slotItems.every(i => i.done);
+          if (isFinished) return false;
+          // Hide empty buffer slots before the closest undone block so the undone block is first
+          if (slotItems.length === 0 && earliestUndoneSlotIndex !== Infinity && slot.index < earliestUndoneSlotIndex) {
+            return false;
+          }
+          return true;
+        });
 
-            // Fixed Rest / Done Slot
-            if (slot.type === 'rest') {
-              return `
-                <div class="rounded-xl p-4 border border-zinc-800/70 bg-zinc-900/30 flex flex-col justify-center">
-                  <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">${slot.label}</span>
-                  <h3 class="text-sm font-semibold text-zinc-300 mt-1">${slot.time}</h3>
-                  <p class="text-xs text-zinc-500 mt-1">Recharge before switching gears.</p>
-                </div>
-              `;
-            }
+        if (visibleSlots.length === 0) {
+          return '';
+        }
 
-            // Study Slot
-            const isSkipped = state.skippedSlots.includes(slot.index);
-            const slotItems = state.items
-              .filter(i => i.slotIndex === slot.index)
-              .sort((a, b) => a.order - b.order);
-
-            const doneCount = slotItems.filter(i => i.done).length;
-            const totalCount = slotItems.length;
-            const allDone = totalCount > 0 && doneCount === totalCount;
-            const totalWeight = slotItems.filter(i => !i.done).reduce((s, i) => s + i.weight, 0);
-            const isHeavy = totalWeight > 3.4;
-
-            // Determine primary subject(s) in this slot
-            const uniqueSubjects = [...new Set(slotItems.map(i => i.subject))];
-
-            if (isSkipped) {
-              // Show skipped card (plus any items that were already checked before skipping)
-              return `
-                <div class="rounded-xl p-4 border border-dashed border-zinc-800 bg-zinc-950/60 flex flex-col justify-between opacity-75">
-                  <div>
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                      <span class="text-xs font-semibold text-zinc-500">${slot.label}</span>
-                      <span class="text-[11px] px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 font-medium">Skipped / Shifted</span>
-                    </div>
-                    <p class="text-[11px] text-zinc-500 mb-3">${slot.time}</p>
-                    ${
-                      slotItems.length > 0
-                        ? `<p class="text-xs text-zinc-400 mb-2">${doneCount} item(s) completed here before rescheduling.</p>`
-                        : `<p class="text-xs text-zinc-500">Unfinished tasks were moved to later slots.</p>`
-                    }
-                  </div>
-                  <button onclick="restoreSkippedSlot(${slot.index})"
-                    class="mt-3 w-full py-1.5 px-3 rounded-lg text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition">
-                    Reopen Slot
-                  </button>
-                </div>
-              `;
-            }
-
-            if (totalCount === 0) {
-              return `
-                <div class="rounded-xl p-4 border border-zinc-800/70 bg-zinc-900/30 flex flex-col justify-between">
-                  <div>
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                      <span class="text-xs font-semibold text-zinc-400">${slot.label}</span>
-                      <span class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Free / Buffer</span>
-                    </div>
-                    <p class="text-[11px] text-zinc-500">${slot.time}</p>
-                    <p class="text-xs text-zinc-500 mt-3">No chapters assigned here. Use for rest or bonus practice!</p>
-                  </div>
-                </div>
-              `;
-            }
-
-            const cardBorder = allDone
-              ? 'border-emerald-500/30 bg-emerald-950/10'
-              : isHeavy
-              ? 'border-amber-500/40 bg-zinc-900/80'
-              : 'border-zinc-800 bg-zinc-900/75';
-
+        const slotsHtml = visibleSlots.map(slot => {
+          if (slot.type === 'exam') {
+            const subj = allSubjects[slot.subject];
+            const badge = subj ? subj.color.badge : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
             return `
-              <div class="rounded-xl p-4 border ${cardBorder} flex flex-col justify-between transition-all">
-                <div>
-                  <!-- Slot Header -->
-                  <div class="flex items-start justify-between gap-2 mb-1.5">
-                    <div>
-                      <span class="text-xs font-bold text-zinc-200">${slot.label}</span>
-                      <span class="text-[11px] text-zinc-500 block">${slot.time}</span>
-                    </div>
-                    <div class="flex items-center gap-1 flex-wrap justify-end">
-                      ${uniqueSubjects
-                        .map(
-                          s =>
-                            `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${allSubjects[s]?.color.badge || ''}">${allSubjects[s]?.short || s}</span>`
-                        )
-                        .join('')}
-                      ${
-                        isHeavy && !allDone
-                          ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">Heavy</span>`
-                          : ''
-                      }
-                    </div>
-                  </div>
-
-                  <!-- Chapter Checkboxes -->
-                  <div class="mt-3 space-y-2">
-                    ${slotItems
-                      .map(item => {
-                        const catBadge =
-                          item.category === 'Revision'
-                            ? 'text-sky-400 bg-sky-500/10 border-sky-500/20'
-                            : item.category === 'Practice'
-                            ? 'text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/20'
-                            : 'text-zinc-300 bg-zinc-800 border-zinc-700';
-
-                        return `
-                          <div class="flex items-start gap-2.5 group">
-                            <input
-                              type="checkbox"
-                              id="chk-${item.id}"
-                              class="checkbox-custom mt-0.5 w-4 h-4 rounded border-zinc-600 bg-zinc-800 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0 accent-indigo-500"
-                              ${item.done ? 'checked' : ''}
-                              onchange="toggleItem('${item.id}')"
-                            />
-                            <label for="chk-${item.id}" class="text-xs leading-snug text-zinc-200 cursor-pointer select-none flex-1">
-                              <span>${item.title}</span>
-                              <span class="inline-block ml-1.5 text-[10px] px-1.5 py-0.2 rounded border ${catBadge}">${item.category}</span>
-                            </label>
-                          </div>
-                        `;
-                      })
-                      .join('')}
-                  </div>
+              <div class="rounded-xl border p-3.5 ${badge}">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider">${escapeHtml(slot.label)}</span>
+                  <span class="text-[11px] font-semibold">Good Luck!</span>
                 </div>
-
-                <!-- Slot Action Buttons -->
-                <div class="mt-4 pt-3 border-t border-zinc-800/80 flex items-center gap-2">
-                  <button onclick="toggleEntireSlot(${slot.index})"
-                    class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
-                      allDone
-                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
-                        : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700 border border-zinc-700'
-                    }">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    ${allDone ? 'Done' : 'Check All'}
-                  </button>
-
-                  ${
-                    !allDone
-                      ? `<button onclick="handleMissedSlot(${slot.index})"
-                          title="Mark this block as missed and reschedule unchecked items"
-                          class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 hover:border-rose-500/40 transition flex items-center justify-center gap-1">
-                          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                          </svg>
-                          Didn't Finish
-                        </button>`
-                      : ''
-                  }
-                </div>
+                <p class="text-sm font-bold text-white mt-1">${escapeHtml(slot.time)}</p>
               </div>
             `;
-          })
-          .join('');
+          }
+
+          if (slot.type === 'rest') {
+            return `
+              <div class="rounded-xl bg-zinc-900/50 border border-zinc-800/70 p-3.5 flex flex-col justify-center">
+                <span class="text-xs font-semibold text-zinc-400">${escapeHtml(slot.label)}</span>
+                <p class="text-xs text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
+              </div>
+            `;
+          }
+
+          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
+          const hasUnfinished = slotItems.some(i => !i.done);
+          const isUpNext = slot.index === earliestUndoneSlotIndex;
+
+          const subjectTags = [...new Set(slotItems.map(i => i.subject))]
+            .map(key => {
+              const s = allSubjects[key];
+              if (!s) return '';
+              return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>`;
+            })
+            .join(' ');
+
+          const itemsHtml =
+            slotItems.length === 0
+              ? `<p class="text-xs text-zinc-500 italic py-2">Open buffer block (no chapters assigned)</p>`
+              : `<ul class="space-y-2 mt-2.5">
+                  ${slotItems.map(item => {
+                    const subj = allSubjects[item.subject];
+                    return `
+                      <li class="flex items-start gap-2.5 group">
+                        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${item.id}')"
+                          class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0" />
+                        <div class="min-w-0 flex-1 cursor-pointer" onclick="toggleItem('${item.id}')">
+                          <p class="text-xs leading-snug ${item.done ? 'line-through text-zinc-500' : 'text-zinc-200 group-hover:text-white'}">
+                            ${escapeHtml(item.title)}
+                          </p>
+                          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                            ${renderCategoryBadge(item.category)}
+                            ${subj ? `<span class="text-[10px] font-medium ${subj.color.text}">${escapeHtml(subj.short)}</span>` : ''}
+                          </div>
+                        </div>
+                      </li>
+                    `;
+                  }).join('')}
+                </ul>`;
+
+          return `
+            <div class="rounded-xl bg-zinc-900/90 border ${isUpNext ? 'border-indigo-500/60 ring-1 ring-indigo-500/25' : 'border-zinc-800'} p-3.5 flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-xs font-bold text-white">${escapeHtml(slot.label)}</h3>
+                      ${isUpNext ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Up Next</span>` : ''}
+                    </div>
+                    <p class="text-[11px] text-zinc-400">${escapeHtml(slot.time)}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1 justify-end">${subjectTags}</div>
+                </div>
+                ${itemsHtml}
+              </div>
+
+              ${slotItems.length > 0 ? `
+                <div class="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-zinc-800/80">
+                  <button type="button" onclick="toggleEntireSlot(${slot.index})"
+                    class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+                    Mark Block Done
+                  </button>
+                  ${hasUnfinished ? `
+                    <button type="button" onclick="handleMissedSlot(${slot.index})"
+                      class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 transition">
+                      Didn't Finish
+                    </button>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const extraExamBadges = customExamsToday
+          .map(s => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">EXAM: ${escapeHtml(s.short)}</span>`)
+          .join(' ');
 
         return `
-          <section class="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-4">
-            <div class="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
-              <div class="flex items-center gap-2.5 flex-wrap">
-                <h2 class="text-sm sm:text-base font-bold text-white">${day.label}</h2>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${dayHeaderAccent}">${day.tag}</span>
-                ${customExamsToday
-                  .map(
-                    s =>
-                      `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${s.color.badge}">${s.short} EXAM DAY</span>`
-                  )
-                  .join('')}
+          <div class="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-3.5 sm:p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm sm:text-base font-bold text-white">${escapeHtml(day.label)}</h2>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${dayHeaderAccent}">${escapeHtml(day.tag)}</span>
+                ${extraExamBadges}
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               ${slotsHtml}
             </div>
-          </section>
+          </div>
         `;
       }).join('');
+
+      container.innerHTML = emptyBanner + allDoneBanner + visibleDaysHtml;
     }
 
     function renderChecklistView() {
       const allSubjects = getAllSubjects();
       const container = document.getElementById('view-checklist');
-      container.innerHTML = Object.keys(allSubjects)
-        .map(key => {
-          const subj = allSubjects[key];
-          const items = state.items
-            .filter(i => i.subject === key)
-            .sort((a, b) => a.order - b.order);
+      const subjectsList = Object.values(allSubjects);
 
-          const doneCount = items.filter(i => i.done).length;
+      if (subjectsList.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
+            <p class="text-xs text-zinc-400">No courses yet. Tap <strong>+ Add</strong> to add a course and chapter.</p>
+          </div>
+        `;
+        return;
+      }
 
-          return `
-            <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4 flex flex-col">
-              <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-800">
-                <div>
-                  <h2 class="text-sm font-bold text-white">${subj.name}</h2>
-                  <p class="text-[11px] text-zinc-400">Exam: ${subj.examDate}</p>
-                </div>
-                <span class="text-xs font-bold px-2.5 py-1 rounded-lg border ${subj.color.badge}">
-                  ${doneCount}/${items.length}
-                </span>
+      container.innerHTML = subjectsList.map(subj => {
+        const items = state.items
+          .filter(i => i.subject === subj.id)
+          .sort((a, b) => a.order - b.order);
+        const doneCount = items.filter(i => i.done).length;
+
+        return `
+          <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-800">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${subj.color.dot}"></span>
+                <h2 class="text-sm font-bold text-white">${escapeHtml(subj.name)}</h2>
+                <span class="text-[11px] px-2 py-0.5 rounded-full border ${subj.color.badge}">Exam: ${escapeHtml(subj.examDate)}</span>
               </div>
-              <div class="space-y-2.5">
-                ${items
-                  .map(item => {
-                    const catColor =
-                      item.category === 'Revision'
-                        ? 'text-sky-400'
-                        : item.category === 'Practice'
-                        ? 'text-fuchsia-400'
-                        : 'text-zinc-400';
-
-                    return `
-                      <div class="flex items-start gap-2.5">
-                        <input
-                          type="checkbox"
-                          id="list-chk-${item.id}"
-                          class="checkbox-custom mt-0.5 w-4 h-4 rounded border-zinc-600 bg-zinc-800 cursor-pointer shrink-0 accent-indigo-500"
-                          ${item.done ? 'checked' : ''}
-                          onchange="toggleItem('${item.id}')"
-                        />
-                        <label for="list-chk-${item.id}" class="text-xs leading-snug text-zinc-200 cursor-pointer select-none flex-1">
-                          <span>${item.title}</span>
-                          <span class="block text-[10px] ${catColor}">${item.category}</span>
-                        </label>
-                      </div>
-                    `;
-                  })
-                  .join('')}
-              </div>
+              <span class="text-xs font-semibold ${subj.color.text}">${doneCount}/${items.length} Done</span>
             </div>
-          `;
-        })
-        .join('');
+
+            <div class="divide-y divide-zinc-800/60">
+              ${items.map(item => {
+                const meta = getSlotMeta(item.slotIndex);
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-3">
+                    <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${item.id}')"
+                        class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-500 focus:ring-indigo-500/40 shrink-0" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-medium ${item.done ? 'line-through text-zinc-500' : 'text-zinc-200'}">${escapeHtml(item.title)}</p>
+                        <div class="flex items-center gap-1.5 mt-1">
+                          ${renderCategoryBadge(item.category)}
+                        </div>
+                      </div>
+                    </label>
+                    <span class="text-[11px] text-zinc-500 shrink-0">${escapeHtml(meta.dayLabel)} · ${escapeHtml(meta.slotLabel)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    /**
-     * ============================================================================
-     * TOAST NOTIFICATIONS
-     * ============================================================================
-     */
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-
-      const styles = {
-        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
-        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
-        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-200',
-      };
-
-      toast.className = `animate-toast pointer-events-auto rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md ${styles[type] || styles.info}`;
-      toast.textContent = message;
-
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => toast.remove(), 250);
-      }, 3600);
+    function render() {
+      renderProgressCards();
+      renderRescheduleBanner();
+      renderViewTabs();
+      renderScheduleView();
+      renderChecklistView();
+      renderArchiveView();
+      updateUndoButton();
     }
 
-    // Expose interactive handlers to global window scope for inline HTML events
-    window.openAddModal = openAddModal;
-    window.closeAddModal = closeAddModal;
-    window.toggleNewCourseFields = toggleNewCourseFields;
-    window.handleAddChapterSubmit = handleAddChapterSubmit;
-    window.openSyncModal = openSyncModal;
-    window.closeSyncModal = closeSyncModal;
-    window.applySyncCode = applySyncCode;
+    // Expose interactive handlers to window for inline HTML attributes
     window.toggleProgressPanel = toggleProgressPanel;
-    window.undoLastAction = undoLastAction;
-    window.copyStatusSummary = copyStatusSummary;
-    window.openResetModal = openResetModal;
-    window.closeResetModal = closeResetModal;
-    window.confirmReset = confirmReset;
     window.switchView = switchView;
+    window.switchArchiveSubTab = switchArchiveSubTab;
     window.toggleItem = toggleItem;
     window.toggleEntireSlot = toggleEntireSlot;
     window.handleMissedSlot = handleMissedSlot;
     window.restoreSkippedSlot = restoreSkippedSlot;
+    window.dismissRescheduleBanner = dismissRescheduleBanner;
+    window.undoLastAction = undoLastAction;
+    window.copyStatusSummary = copyStatusSummary;
+    window.openAddModal = openAddModal;
+    window.closeAddModal = closeAddModal;
+    window.toggleNewCourseFields = toggleNewCourseFields;
+    window.handleAddChapterSubmit = handleAddChapterSubmit;
+    window.openResetModal = openResetModal;
+    window.closeResetModal = closeResetModal;
+    window.confirmStartFresh = confirmStartFresh;
+    window.confirmReset = confirmReset;
+    window.openAccountModal = openAccountModal;
+    window.closeAccountModal = closeAccountModal;
+    window.showAuthScreen = showAuthScreen;
+    window.setAuthMode = setAuthMode;
+    window.handleGoogleSignIn = handleGoogleSignIn;
+    window.handleEmailAuthSubmit = handleEmailAuthSubmit;
+    window.handleSignOut = handleSignOut;
 
-    // Initialize app on load
-    window.onload = function () {
+    window.addEventListener('DOMContentLoaded', () => {
       render();
       initCloudSync();
-    };
+    });
   </script>
 </body>
 </html>
