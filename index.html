@@ -359,8 +359,6 @@
     let currentUser = null;
     let unsubscribeSnapshot = null;
     let activeSyncCode = MY_SYNC_CODE.trim().replace(/[^a-zA-Z0-9_-]/g, '');
-    let lastCloudError = '';
-    let hasPendingCloudWrite = false;
 
     const SUBJECTS = {
       DL: {
@@ -699,10 +697,9 @@
       unsubscribeSnapshot = onSnapshot(
         docRef,
         (snapshot) => {
-          lastCloudError = '';
           if (snapshot.exists()) {
             const data = snapshot.data();
-            if (data && Array.isArray(data.items) && data.items.length > 0 && !hasPendingCloudWrite) {
+            if (data && Array.isArray(data.items) && data.items.length > 0) {
               state = {
                 items: data.items,
                 customSubjects: data.customSubjects && typeof data.customSubjects === 'object' ? data.customSubjects : {},
@@ -713,18 +710,12 @@
               render();
             }
           }
-          if (hasPendingCloudWrite) {
-            hasPendingCloudWrite = false;
-            saveState();
-            return;
-          }
           setSyncStatus('synced', activeSyncCode ? `Saved (${activeSyncCode})` : 'Saved');
         },
         (error) => {
           console.error('Cloud sync listener error:', error);
-          lastCloudError = error?.code || error?.message || 'Unknown Firestore error';
-          setSyncStatus('error', `Sync Error`);
-          showToast(`Cloud sync failed: ${lastCloudError}`, 'warn');
+          setSyncStatus('error', 'Sync Error');
+          showToast('Could not sync with cloud storage.', 'warn');
         }
       );
     }
@@ -734,17 +725,11 @@
       const hint = document.getElementById('sync-modal-hint');
       if (input) input.value = activeSyncCode;
       if (hint) {
-        if (lastCloudError) {
-          hint.textContent = `Firebase error: ${lastCloudError}. Check Authentication (Anonymous enabled) & Firestore Rules.`;
-          hint.className = 'text-[11px] text-rose-400 mt-1.5';
-        } else {
-          hint.className = 'text-[11px] text-zinc-500 mt-1.5';
-          hint.textContent = db
-            ? activeSyncCode
-              ? `Currently synced to code: "${activeSyncCode}".`
-              : 'Currently using your default private session.'
-            : 'Add your Firebase config to GITHUB_FIREBASE_CONFIG in index.html to enable cloud sync on GitHub Pages.';
-        }
+        hint.textContent = db
+          ? activeSyncCode
+            ? `Currently synced to code: "${activeSyncCode}".`
+            : 'Currently using your default private session.'
+          : 'Add your Firebase config to GITHUB_FIREBASE_CONFIG in index.html to enable cloud sync on GitHub Pages.';
       }
       document.getElementById('sync-modal').classList.remove('hidden');
     }
@@ -753,26 +738,18 @@
       document.getElementById('sync-modal').classList.add('hidden');
     }
 
-    async function applySyncCode(event) {
+    function applySyncCode(event) {
       event.preventDefault();
       const raw = document.getElementById('input-sync-code').value.trim();
       const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '');
       activeSyncCode = cleaned;
+      closeSyncModal();
 
       if (!db || !currentUser) {
-        await initCloudSync();
-      }
-
-      if (!db || !currentUser) {
-        const msg = lastCloudError
-          ? `Still offline (${lastCloudError}). Enable Anonymous Sign-In in Firebase.`
-          : 'Cloud sync is offline. Check your Firebase Authentication settings.';
-        showToast(msg, 'warn');
-        openSyncModal();
+        showToast('Cloud sync is offline. Paste your Firebase config in index.html first.', 'warn');
         return;
       }
 
-      closeSyncModal();
       subscribeToSchedule();
       showToast(
         activeSyncCode ? `Switched to Sync Code "${activeSyncCode}".` : 'Switched back to default session.',
@@ -820,20 +797,12 @@
         subscribeToSchedule();
       } catch (e) {
         console.error('Failed to initialize cloud sync:', e);
-        lastCloudError = e?.code || e?.message || 'Auth/Init failed';
         setSyncStatus('error', 'Offline');
-        showToast(`Cloud connect failed: ${lastCloudError}`, 'warn');
       }
     }
 
     async function saveState() {
-      if (!currentUser || !db) {
-        hasPendingCloudWrite = true;
-        if (lastCloudError) {
-          showToast(`Not saved to cloud (${lastCloudError})`, 'warn');
-        }
-        return;
-      }
+      if (!currentUser || !db) return;
       const docRef = getUserScheduleDocRef();
       if (!docRef) return;
 
@@ -847,13 +816,11 @@
           lastRescheduleInfo: state.lastRescheduleInfo,
           updatedAt: Date.now(),
         });
-        lastCloudError = '';
-        setSyncStatus('synced', activeSyncCode ? `Saved (${activeSyncCode})` : 'Saved');
+        setSyncStatus('synced', 'Saved');
       } catch (e) {
         console.error('Failed to save state to cloud:', e);
-        lastCloudError = e?.code || e?.message || 'Write failed';
         setSyncStatus('error', 'Save Failed');
-        showToast(`Cloud save failed: ${lastCloudError}`, 'warn');
+        showToast('Failed to save progress to cloud.', 'warn');
       }
     }
 
