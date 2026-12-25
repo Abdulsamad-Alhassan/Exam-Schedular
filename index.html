@@ -43,6 +43,9 @@
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen antialiased selection:bg-indigo-500/30">
 
+  <!-- Main App Shell (Hidden until the user signs in) -->
+  <div id="app-shell" class="hidden">
+
   <!-- Sticky Top Header -->
   <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
     <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3">
@@ -151,6 +154,8 @@
     <!-- Finished & Missed Blocks View -->
     <section id="view-archive" class="hidden space-y-4"></section>
   </main>
+
+  </div><!-- /#app-shell -->
 
   <!-- Add Chapter / New Course Modal -->
   <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAddModal()">
@@ -316,8 +321,8 @@
     </div>
   </div>
 
-  <!-- Full-Screen Sign-In / Create Account Overlay -->
-  <div id="auth-screen" class="hidden fixed inset-0 z-50 bg-zinc-950/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+  <!-- Full-Screen Sign-In / Create Account Overlay (Main Landing Page) -->
+  <div id="auth-screen" class="fixed inset-0 z-50 bg-zinc-950 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl my-auto">
       <div class="flex items-center gap-2.5 mb-2">
         <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
@@ -694,16 +699,28 @@
      * APPLICATION STATE & HISTORY
      * ============================================================================
      */
-    let state = {
-      planMode: 'sample', // 'sample' | 'fresh'
-      startDate: '2026-12-23',
-      numDays: 9,
-      items: createInitialItems(),
-      customSubjects: {},
-      skippedSlots: [],
-      currentView: 'schedule',
-      lastRescheduleInfo: null,
-    };
+    function getTodayIso() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function createFreshState(startDate = getTodayIso(), numDays = 9) {
+      return {
+        planMode: 'fresh',
+        startDate,
+        numDays,
+        items: [],
+        customSubjects: {},
+        skippedSlots: [],
+        currentView: 'schedule',
+        lastRescheduleInfo: null,
+      };
+    }
+
+    let state = createFreshState();
 
     let historyStack = [];
 
@@ -828,12 +845,14 @@
     }
 
     function showAuthScreen() {
+      document.getElementById('app-shell')?.classList.add('hidden');
       document.getElementById('auth-screen')?.classList.remove('hidden');
       setAuthError('');
     }
 
     function hideAuthScreen() {
       document.getElementById('auth-screen')?.classList.add('hidden');
+      document.getElementById('app-shell')?.classList.remove('hidden');
     }
 
     function setAuthError(msg) {
@@ -943,18 +962,10 @@
         }
         await signOut(auth);
         closeAccountModal();
-        state = {
-          planMode: 'sample',
-          startDate: '2026-12-23',
-          numDays: 9,
-          items: createInitialItems(),
-          customSubjects: {},
-          skippedSlots: [],
-          currentView: 'schedule',
-          lastRescheduleInfo: null,
-        };
+        state = createFreshState();
         historyStack = [];
         updateUndoButton();
+        showAuthScreen();
         render();
         showToast('Signed out.', 'info');
       } catch (e) {
@@ -989,8 +1000,8 @@
             const data = snapshot.data();
             if (data && Array.isArray(data.items) && !hasPendingCloudWrite) {
               state = {
-                planMode: data.planMode || 'sample',
-                startDate: data.startDate || '2026-12-23',
+                planMode: data.planMode || 'fresh',
+                startDate: data.startDate || getTodayIso(),
                 numDays: data.numDays || 9,
                 items: data.items,
                 customSubjects: data.customSubjects && typeof data.customSubjects === 'object' ? data.customSubjects : {},
@@ -1000,6 +1011,10 @@
               };
               render();
             }
+          } else if (!hasPendingCloudWrite) {
+            // Brand-new account: start completely clean from scratch
+            state = createFreshState();
+            render();
           }
           if (hasPendingCloudWrite) {
             hasPendingCloudWrite = false;
