@@ -840,7 +840,6 @@
       const startIso = state.startDate || new Date().toISOString().slice(0, 10);
       let totalDays = Math.max(3, Number(state.numDays) || 9);
 
-      // Extend days if any custom exam falls beyond the current range
       Object.values(subjects).forEach((subj) => {
         if (subj.examIso) {
           const sParts = startIso.split('-').map(Number);
@@ -967,8 +966,24 @@
           : item.category === 'Practice'
             ? 1.4
             : 0.8;
-      // Add a per-chapter load floor so lightweight revision items don't pile 5-per-block
+      // Per-chapter load floor so lightweight revision items don't pile 5-per-block
       return Math.max(base, 0.85) + 0.35;
+    }
+
+    /**
+     * Returns true if a study block has at least one chapter and every chapter in it is done.
+     */
+    function isSlotCompleted(slotIndex) {
+      const slotItems = state.items.filter((it) => it.slotIndex === slotIndex);
+      return slotItems.length > 0 && slotItems.every((it) => it.done);
+    }
+
+    function getCompletedSlotIndices() {
+      const allSlots = getAllStudySlots();
+      const skippedSet = new Set(state.skippedSlots || []);
+      return allSlots
+        .filter((s) => !skippedSet.has(s.index) && isSlotCompleted(s.index))
+        .map((s) => s.index);
     }
 
     /**
@@ -978,20 +993,21 @@
      * Schedules earliest-exam courses first, tracking live workload of every block,
      * and placing chapters into the lightest available blocks before each deadline
      * while preserving chapter ordering (New -> Revision -> Practice).
+     * Previously completed blocks are never modified or filled.
      */
     function runGlobalWaterFillingReschedule(minSlotIndex = 0) {
       const subjects = getAllSubjects();
       const allSlots = getAllStudySlots();
       const skippedSet = new Set(state.skippedSlots || []);
 
-      // Determine open slots from minSlotIndex onward
+      // Open slots from minSlotIndex onward, excluding skipped and already-done blocks
       const openSlots = allSlots
-        .filter((s) => s.index >= minSlotIndex && !skippedSet.has(s.index))
+        .filter((s) => s.index >= minSlotIndex && !skippedSet.has(s.index) && !isSlotCompleted(s.index))
         .map((s) => s.index);
 
       if (openSlots.length === 0) return 0;
 
-      // Track live load and item counts per slot (starting with any already-done items in those slots)
+      // Track live load per slot across all subjects
       const slotLoad = {};
       const slotCount = {};
       openSlots.forEach((idx) => {
@@ -999,77 +1015,84 @@
         slotCount[idx] = 0;
       });
 
-      // Keep completed items where they are; only reschedule unfinished items
-      const pendingItems = state.items.filter((item) => !item.done);
-      if (pendingItems.length === 0) return 0;
-
-      // Sort subjects by earliest exam deadline first
-      const subjectIds = Object.keys(subjects).sort((a, b) => {
-        return getSubjectDeadlineSlot(a) - getSubjectDeadlineSlot(b);
-      });
-
-      // Include any orphan subject IDs
-      pendingItems.forEach((item) => {
-        if (!subjectIds.includes(item.subject)) {
-          subjectIds.push(item.subject);
+      // Account for already-completed items sitting inside open (partially done) blocks
+      state.items.forEach((it) => {
+        if (it.done && slotLoad[it.slotIndex] !== undefined) {
+          slotLoad[it.slotIndex] += getEffectiveWeight(it) * 0.5;
+          slotCount[it.slotIndex] += 1;
         }
       });
 
-      const categoryRank = { New: 0, Revision: 1, Practice: 2 };
+      // Order courses by earliest exam deadline first
+      const subjectIds = Object.keys(subjects).sort(
+        (a, b) => getSubjectDeadlineSlot(a) - getSubjectDeadlineSlot(b)
+      );
+
       let movedCount = 0;
 
-      subjectIds.forEach((subjId) => {
-        const deadline = getSubjectDeadlineSlot(subjId);
-        const subjItems = pendingItems
-          .filter((item) => item.subject === subjId)
+      subjectIds.forEach((subjectId) => {
+        const deadline = getSubjectDeadlineSlot(subjectId);
+        const pending = state.items
+          .filter((it) => it.subject === subjectId && !it.done)
           .sort((a, b) => {
-            const catDiff = (categoryRank[a.category] ?? 1) - (categoryRank[b.category] ?? 1);
-            if (catDiff !== 0) return catDiff;
+            const catRank = { New: 1, Revision: 2, Practice: 3 };
+            const rA = catRank[a.category] || 2;
+            const rB = catRank[b.category] || 2;
+            if (rA !== rB) return rA - rB;
             return (a.order || 0) - (b.order || 0);
           });
 
-        if (subjItems.length === 0) return;
+        if (pending.length === 0) return;
 
         let eligibleSlots = openSlots.filter((idx) => idx <= deadline);
         if (eligibleSlots.length === 0) {
-          eligibleSlots = [...openSlots];
+          eligibleSlots = openSlots.slice();
         }
 
-        // First pick target slots using water-filling (lightest load first), then sort
-        // the chosen slots chronologically so chapters stay in natural study order.
-        const chosenSlots = [];
-        subjItems.forEach((item) => {
-          const itemLoad = getEffectiveWeight(item);
+        // Compute how many items to assign to each eligible slot using water-filling
+        const tempLoad = {};
+        const assignedPerSlot = {};
+        eligibleSlots.forEach((idx) => {
+          tempLoad[idx] = slotLoad[idx];
+          assignedPerSlot[idx] = 0;
+        });
 
-          // Pick the eligible slot with the lowest combined load + item count penalty
+        // Sort pending weights descending just for slot-capacity allocation, then place in chronological order
+        const totalPending = pending.length;
+        const avgWeight =
+          pending.reduce((sum, it) => sum + getEffectiveWeight(it), 0) / totalPending;
+
+        // Allocate counts to the currently lightest slots (favoring later exclusive slots on ties)
+        for (let k = 0; k < totalPending; k++) {
           let bestSlot = eligibleSlots[0];
           let bestScore = Infinity;
 
-          for (const idx of eligibleSlots) {
-            // Slight preference for exclusive later slots of later-exam courses so
-            // they don't crowd earlier-exam prep days unnecessarily
-            const currentLoad = slotLoad[idx] || 0;
-            const currentCount = slotCount[idx] || 0;
-            const score = currentLoad + currentCount * 0.45;
-            if (score < bestScore - 0.001) {
+          for (let j = 0; j < eligibleSlots.length; j++) {
+            const idx = eligibleSlots[j];
+            // Slight bias toward later exclusive blocks when load is equal so earlier shared blocks stay calm
+            const score = tempLoad[idx] + assignedPerSlot[idx] * 0.35 - j * 0.001;
+            if (score < bestScore) {
               bestScore = score;
               bestSlot = idx;
             }
           }
 
-          slotLoad[bestSlot] = (slotLoad[bestSlot] || 0) + itemLoad;
-          slotCount[bestSlot] = (slotCount[bestSlot] || 0) + 1;
-          chosenSlots.push(bestSlot);
-        });
+          assignedPerSlot[bestSlot] += 1;
+          tempLoad[bestSlot] += avgWeight;
+        }
 
-        // Sort chosen slots chronologically so New -> Revision -> Practice flows forward
-        chosenSlots.sort((a, b) => a - b);
-
-        subjItems.forEach((item, i) => {
-          const targetSlot = chosenSlots[i];
-          if (item.slotIndex !== targetSlot) {
-            item.slotIndex = targetSlot;
-            movedCount++;
+        // Assign pending items in strict chronological order across slots according to allocated counts
+        let cursor = 0;
+        eligibleSlots.forEach((idx) => {
+          const countForSlot = assignedPerSlot[idx] || 0;
+          for (let c = 0; c < countForSlot && cursor < pending.length; c++) {
+            const item = pending[cursor++];
+            if (item.slotIndex !== idx) {
+              item.slotIndex = idx;
+              movedCount++;
+            }
+            slotLoad[idx] += getEffectiveWeight(item);
+            slotCount[idx] += 1;
           }
         });
       });
@@ -1077,56 +1100,55 @@
       return movedCount;
     }
 
+    /**
+     * Picks the lightest open, non-completed slot before a course's exam for a newly added chapter.
+     */
     function findBestSlotForNewChapter(subjectId, category) {
       const allSlots = getAllStudySlots();
       const skippedSet = new Set(state.skippedSlots || []);
       const deadline = getSubjectDeadlineSlot(subjectId);
 
       let eligible = allSlots
-        .filter((s) => !skippedSet.has(s.index) && s.index <= deadline)
+        .filter((s) => !skippedSet.has(s.index) && !isSlotCompleted(s.index) && s.index <= deadline)
         .map((s) => s.index);
 
       if (eligible.length === 0) {
-        eligible = allSlots.filter((s) => !skippedSet.has(s.index)).map((s) => s.index);
+        eligible = allSlots
+          .filter((s) => !skippedSet.has(s.index) && !isSlotCompleted(s.index))
+          .map((s) => s.index);
       }
       if (eligible.length === 0) return 0;
 
-      // Compute current pending load per slot
-      const loadMap = {};
-      eligible.forEach((idx) => (loadMap[idx] = 0));
-      state.items.forEach((item) => {
-        if (!item.done && loadMap[item.slotIndex] !== undefined) {
-          loadMap[item.slotIndex] += getEffectiveWeight(item);
+      // Narrow preference band by category: New -> earlier half, Practice -> later third
+      let preferred = eligible;
+      if (category === 'New' && eligible.length > 2) {
+        preferred = eligible.slice(0, Math.ceil(eligible.length * 0.65));
+      } else if (category === 'Practice' && eligible.length > 2) {
+        preferred = eligible.slice(Math.floor(eligible.length * 0.5));
+      }
+
+      let bestSlot = preferred[0];
+      let bestLoad = Infinity;
+
+      preferred.forEach((idx) => {
+        const itemsInSlot = state.items.filter((it) => it.slotIndex === idx && !it.done);
+        const load = itemsInSlot.reduce((sum, it) => sum + getEffectiveWeight(it), 0);
+        if (load < bestLoad) {
+          bestLoad = load;
+          bestSlot = idx;
         }
       });
 
-      // Prefer earlier half for New, later half for Practice, lightest overall for Revision
-      let candidates = eligible;
-      if (category === 'New' && eligible.length > 2) {
-        candidates = eligible.slice(0, Math.ceil(eligible.length * 0.65));
-      } else if (category === 'Practice' && eligible.length > 2) {
-        candidates = eligible.slice(Math.floor(eligible.length * 0.45));
-      }
-
-      let bestSlot = candidates[0];
-      let bestLoad = Infinity;
-      for (const idx of candidates) {
-        const l = loadMap[idx] || 0;
-        if (l < bestLoad) {
-          bestLoad = l;
-          bestSlot = idx;
-        }
-      }
       return bestSlot;
     }
 
     /**
      * ============================================================================
-     * PERSISTENCE (LOCALSTORAGE + FIRESTORE CLOUD SYNC)
+     * STATE PERSISTENCE (LOCAL STORAGE + FIRESTORE CLOUD SYNC)
      * ============================================================================
      */
-    function pushHistory() {
-      historyStack.push(JSON.parse(JSON.stringify(state)));
+    function pushUndoSnapshot() {
+      historyStack.push(JSON.stringify(state));
       if (historyStack.length > 25) historyStack.shift();
       updateUndoButton();
     }
@@ -1136,38 +1158,21 @@
       if (btn) btn.disabled = historyStack.length === 0;
     }
 
-    function setSyncStatus(mode, labelText) {
-      const dot = document.getElementById('sync-dot');
-      const label = document.getElementById('sync-label');
-      if (!dot || !label) return;
-      label.textContent = labelText;
-
-      dot.className = 'w-1.5 h-1.5 rounded-full ';
-      if (mode === 'synced') dot.className += 'bg-emerald-400';
-      else if (mode === 'saving') dot.className += 'bg-amber-400 animate-pulse';
-      else if (mode === 'error') dot.className += 'bg-rose-400';
-      else dot.className += 'bg-zinc-500';
-    }
-
-    function loadLocalState() {
+    function undoLastAction() {
+      if (historyStack.length === 0) return;
+      const prev = historyStack.pop();
       try {
-        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.items)) {
-            return {
-              ...createSampleState(),
-              ...parsed,
-            };
-          }
-        }
+        state = JSON.parse(prev);
+        swapSourceId = null;
+        saveState();
+        render();
+        showToast('Undid last action', 'info');
       } catch (e) {
-        console.warn('Could not read local state:', e);
+        console.error('Undo failed:', e);
       }
-      return createSampleState();
     }
 
-    async function saveState() {
+    function saveState() {
       try {
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
@@ -1175,74 +1180,141 @@
       }
 
       if (db && currentUser && !isApplyingRemoteState) {
-        setSyncStatus('saving', 'Syncing...');
-        try {
-          const userDocRef = doc(db, 'artifacts', APP_ID, 'users', currentUser.uid, 'scheduler', 'state');
-          await setDoc(userDocRef, {
-            payload: JSON.stringify(state),
-            updatedAt: Date.now(),
+        const docRef = doc(db, 'artifacts', APP_ID, 'users', currentUser.uid, 'scheduler', 'main');
+        setSyncBadge('saving');
+        setDoc(docRef, {
+          stateJson: JSON.stringify(state),
+          updatedAt: Date.now(),
+        })
+          .then(() => setSyncBadge('synced'))
+          .catch((err) => {
+            console.error('Firestore save error:', err);
+            setSyncBadge('local');
           });
-          setSyncStatus('synced', 'Cloud Synced');
-        } catch (err) {
-          console.error('Firestore save error:', err);
-          setSyncStatus('error', 'Sync Error');
-        }
       }
     }
 
-    function subscribeToUserCloudState(user) {
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
-      if (!db || !user) return;
-
-      const userDocRef = doc(db, 'artifacts', APP_ID, 'users', user.uid, 'scheduler', 'state');
-      setSyncStatus('saving', 'Loading Cloud...');
-
-      unsubscribeSnapshot = onSnapshot(
-        userDocRef,
-        (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            if (data && data.payload) {
-              try {
-                const parsed = JSON.parse(data.payload);
-                if (parsed && Array.isArray(parsed.items)) {
-                  isApplyingRemoteState = true;
-                  state = { ...createSampleState(), ...parsed };
-                  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-                  render();
-                  isApplyingRemoteState = false;
-                }
-              } catch (e) {
-                console.error('Failed to parse cloud payload:', e);
-              }
-            }
-            setSyncStatus('synced', 'Cloud Synced');
-          } else {
-            // First time for this account: upload current local state
-            saveState();
+    function loadLocalStateFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items)) {
+            state = { ...createSampleState(), ...parsed };
+            return;
           }
-        },
-        (err) => {
-          console.error('Cloud snapshot error:', err);
-          setSyncStatus('error', 'Offline / Local');
         }
-      );
+      } catch (e) {
+        console.warn('Failed to load local state:', e);
+      }
+      state = createSampleState();
+    }
+
+    function setSyncBadge(status) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      if (!dot || !label) return;
+
+      if (status === 'synced') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        label.textContent = 'Cloud Synced';
+      } else if (status === 'saving') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        label.textContent = 'Saving...';
+      } else if (status === 'local') {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-400';
+        label.textContent = 'Local Only';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse';
+        label.textContent = 'Connecting...';
+      }
     }
 
     /**
      * ============================================================================
-     * FIREBASE AUTHENTICATION FLOW
+     * FIREBASE AUTHENTICATION & REAL-TIME SYNC
      * ============================================================================
      */
+    function initCloudSync() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          signInWithCustomToken(auth, __initial_auth_token).catch((err) => {
+            console.warn('Custom token sign-in skipped:', err);
+          });
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (unsubscribeSnapshot) {
+            unsubscribeSnapshot();
+            unsubscribeSnapshot = null;
+          }
+
+          if (user) {
+            hideAuthScreen();
+            updateAccountModalUI();
+            setSyncBadge('connecting');
+            subscribeToUserSchedule(user.uid);
+          } else {
+            loadLocalStateFallback();
+            updateAccountModalUI();
+            setSyncBadge('local');
+            showAuthScreen();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase init failed, running in local mode:', err);
+        loadLocalStateFallback();
+        hideAuthScreen();
+        setSyncBadge('local');
+        render();
+      }
+    }
+
+    function subscribeToUserSchedule(uid) {
+      const docRef = doc(db, 'artifacts', APP_ID, 'users', uid, 'scheduler', 'main');
+      unsubscribeSnapshot = onSnapshot(
+        docRef,
+        (snap) => {
+          if (snap.exists() && snap.data().stateJson) {
+            try {
+              const remote = JSON.parse(snap.data().stateJson);
+              if (remote && Array.isArray(remote.items)) {
+                isApplyingRemoteState = true;
+                state = { ...createSampleState(), ...remote };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+                render();
+                isApplyingRemoteState = false;
+                setSyncBadge('synced');
+                return;
+              }
+            } catch (e) {
+              console.error('Failed to parse remote state:', e);
+            }
+          }
+          // No cloud data yet — seed from local state
+          loadLocalStateFallback();
+          render();
+          saveState();
+        },
+        (err) => {
+          console.error('Firestore listener error:', err);
+          loadLocalStateFallback();
+          setSyncBadge('local');
+          render();
+        }
+      );
+    }
+
     function showAuthScreen() {
       const screen = document.getElementById('auth-screen');
       const shell = document.getElementById('app-shell');
       if (screen) screen.classList.remove('hidden');
       if (shell) shell.classList.add('hidden');
-      clearAuthError();
     }
 
     function hideAuthScreen() {
@@ -1250,6 +1322,24 @@
       const shell = document.getElementById('app-shell');
       if (screen) screen.classList.add('hidden');
       if (shell) shell.classList.remove('hidden');
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode === 'signup' ? 'signup' : 'signin';
+      const tabIn = document.getElementById('auth-tab-signin');
+      const tabUp = document.getElementById('auth-tab-signup');
+      const submitBtn = document.getElementById('btn-auth-submit');
+
+      if (authMode === 'signin') {
+        tabIn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabUp.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Sign In';
+      } else {
+        tabUp.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabIn.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Create Account';
+      }
+      clearAuthError();
     }
 
     function showAuthError(msg) {
@@ -1266,28 +1356,10 @@
       el.classList.add('hidden');
     }
 
-    function setAuthMode(mode) {
-      authMode = mode === 'signup' ? 'signup' : 'signin';
-      const tabSignin = document.getElementById('auth-tab-signin');
-      const tabSignup = document.getElementById('auth-tab-signup');
-      const submitBtn = document.getElementById('btn-auth-submit');
-
-      if (authMode === 'signin') {
-        tabSignin.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-        tabSignup.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-        submitBtn.textContent = 'Sign In';
-      } else {
-        tabSignup.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-        tabSignin.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-        submitBtn.textContent = 'Create Account';
-      }
-      clearAuthError();
-    }
-
     async function handleGoogleSignIn() {
       clearAuthError();
       if (!auth) {
-        showAuthError('Firebase Auth is not initialized.');
+        showAuthError('Authentication is unavailable in offline mode.');
         return;
       }
       const btn = document.getElementById('btn-google-signin');
@@ -1296,8 +1368,7 @@
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
       } catch (err) {
-        console.error('Google sign-in error:', err);
-        showAuthError(err.message || 'Could not sign in with Google.');
+        showAuthError(err.message || 'Google sign-in failed.');
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -1307,7 +1378,7 @@
       event.preventDefault();
       clearAuthError();
       if (!auth) {
-        showAuthError('Firebase Auth is not initialized.');
+        showAuthError('Authentication is unavailable in offline mode.');
         return;
       }
 
@@ -1323,7 +1394,6 @@
           await signInWithEmailAndPassword(auth, email, password);
         }
       } catch (err) {
-        console.error('Email auth error:', err);
         showAuthError(err.message || 'Authentication failed. Please check your credentials.');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
@@ -1333,155 +1403,69 @@
     async function handleSignOut() {
       if (!auth) return;
       try {
-        if (unsubscribeSnapshot) {
-          unsubscribeSnapshot();
-          unsubscribeSnapshot = null;
-        }
-        await signOut(auth);
         closeAccountModal();
-        showToast('Signed out successfully.', 'info');
+        await signOut(auth);
+        showToast('Signed out', 'info');
       } catch (err) {
         console.error('Sign out error:', err);
-        showToast('Could not sign out.', 'error');
+      }
+    }
+
+    function updateAccountModalUI() {
+      const emailEl = document.getElementById('account-user-email');
+      const hintEl = document.getElementById('account-sync-hint');
+      const btnOut = document.getElementById('btn-sign-out');
+      const btnIn = document.getElementById('btn-open-auth');
+      if (!emailEl) return;
+
+      if (currentUser) {
+        emailEl.textContent = currentUser.email || currentUser.displayName || 'Signed-in User';
+        hintEl.textContent = 'Your schedule automatically syncs across all devices signed into this account.';
+        btnOut.classList.remove('hidden');
+        btnIn.classList.add('hidden');
+      } else {
+        emailEl.textContent = 'Not signed in';
+        hintEl.textContent = 'Sign in to sync your study progress to the cloud.';
+        btnOut.classList.add('hidden');
+        btnIn.classList.remove('hidden');
       }
     }
 
     function openAccountModal() {
-      const modal = document.getElementById('account-modal');
-      const emailEl = document.getElementById('account-user-email');
-      const hintEl = document.getElementById('account-sync-hint');
-      const btnSignOut = document.getElementById('btn-sign-out');
-      const btnOpenAuth = document.getElementById('btn-open-auth');
-
-      if (currentUser) {
-        emailEl.textContent = currentUser.email || currentUser.displayName || 'Authenticated User';
-        hintEl.textContent = 'Your schedule is privately synced to your account in real time.';
-        btnSignOut.classList.remove('hidden');
-        btnOpenAuth.classList.add('hidden');
-      } else {
-        emailEl.textContent = 'Local Mode (Not Signed In)';
-        hintEl.textContent = 'Sign in to sync your schedule across devices.';
-        btnSignOut.classList.add('hidden');
-        btnOpenAuth.classList.remove('hidden');
-      }
-
-      modal.classList.remove('hidden');
+      updateAccountModalUI();
+      document.getElementById('account-modal').classList.remove('hidden');
     }
 
     function closeAccountModal() {
       document.getElementById('account-modal').classList.add('hidden');
     }
 
-    async function initCloudSync() {
-      state = loadLocalState();
-      render();
-
-      try {
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        onAuthStateChanged(auth, (user) => {
-          currentUser = user;
-          if (user) {
-            hideAuthScreen();
-            subscribeToUserCloudState(user);
-          } else {
-            if (unsubscribeSnapshot) {
-              unsubscribeSnapshot();
-              unsubscribeSnapshot = null;
-            }
-            setSyncStatus('idle', 'Signed Out');
-            showAuthScreen();
-          }
-        });
-
-        // Support injected preview custom token when available
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          try {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } catch (tokenErr) {
-            console.warn('Custom token sign-in skipped:', tokenErr);
-          }
-        }
-      } catch (err) {
-        console.error('Firebase initialization failed, falling back to local mode:', err);
-        setSyncStatus('error', 'Local Only');
-        hideAuthScreen();
-      }
-    }
-
     /**
      * ============================================================================
-     * USER ACTIONS: CHECKBOXES, RESCHEDULING, REBALANCE & TAP-TO-SWAP
+     * USER ACTIONS: CHECK, RESCHEDULE, SWAP, REBALANCE, ADD / EDIT / DELETE
      * ============================================================================
      */
-    function toggleItemDone(itemId) {
-      const item = state.items.find((it) => it.id === itemId);
-      if (!item) return;
-      pushHistory();
-      item.done = !item.done;
+    function toggleProgressPanel() {
+      isProgressExpanded = !isProgressExpanded;
+      const panel = document.getElementById('progress-panel');
+      const chevron = document.getElementById('progress-chevron');
+      panel.classList.toggle('hidden', !isProgressExpanded);
+      chevron.classList.toggle('rotate-180', isProgressExpanded);
+    }
+
+    function switchView(viewName) {
+      state.currentView = viewName;
       saveState();
       render();
     }
 
-    function toggleEntireSlot(slotIndex) {
-      const slotItems = state.items.filter((it) => it.slotIndex === slotIndex);
-      if (slotItems.length === 0) return;
-      pushHistory();
-      const allDone = slotItems.every((it) => it.done);
-      slotItems.forEach((it) => (it.done = !allDone));
-      saveState();
-      render();
-      showToast(allDone ? 'Block unmarked.' : 'Block marked done! Great work.', 'success');
-    }
-
-    function markSlotMissed(slotIndex) {
-      pushHistory();
-      if (!state.skippedSlots.includes(slotIndex)) {
-        state.skippedSlots.push(slotIndex);
-      }
-      const meta = getSlotMeta(slotIndex);
-      const moved = runGlobalWaterFillingReschedule(slotIndex + 1);
-      state.lastRescheduleInfo = `Marked <strong>${escapeHtml(meta.dayLabel)} — ${escapeHtml(meta.slotLabel)}</strong> as missed and evenly redistributed ${moved} chapter${moved === 1 ? '' : 's'} across your remaining blocks.`;
-      saveState();
-      render();
-      showToast(`Rescheduled ${moved} chapter${moved === 1 ? '' : 's'} into remaining blocks.`, 'info');
-    }
-
-    function restoreSkippedSlot(slotIndex) {
-      pushHistory();
-      state.skippedSlots = state.skippedSlots.filter((idx) => idx !== slotIndex);
-      const moved = runGlobalWaterFillingReschedule(0);
-      state.lastRescheduleInfo = `Restored block and rebalanced ${moved} chapter${moved === 1 ? '' : 's'} across your open schedule.`;
-      saveState();
-      render();
-      showToast('Block restored and schedule rebalanced.', 'success');
-    }
-
-    function rebalanceRemainingSchedule() {
-      pushHistory();
-      const moved = runGlobalWaterFillingReschedule(0);
-      if (moved > 0) {
-        state.lastRescheduleInfo = `Rebalanced your remaining chapters across open blocks (${moved} chapter${moved === 1 ? '' : 's'} adjusted for a smoother workload).`;
-        saveState();
-        render();
-        showToast(`Rebalanced ${moved} chapter${moved === 1 ? '' : 's'} evenly!`, 'success');
+    function setArchiveSubTab(tab) {
+      if (tab === 'missed' || tab === 'doneBlocks') {
+        archiveSubTab = tab;
       } else {
-        historyStack.pop();
-        updateUndoButton();
-        showToast('Your schedule is already evenly balanced.', 'info');
+        archiveSubTab = 'finished';
       }
-    }
-
-    function undoLastAction() {
-      if (historyStack.length === 0) return;
-      state = historyStack.pop();
-      swapSourceId = null;
-      updateUndoButton();
-      saveState();
-      render();
-      showToast('Undid last action.', 'info');
+      renderArchiveView();
     }
 
     function dismissRescheduleBanner() {
@@ -1490,7 +1474,88 @@
       render();
     }
 
-    // Tap-to-Swap Chapter Positioning
+    function toggleItemDone(itemId) {
+      const item = state.items.find((it) => it.id === itemId);
+      if (!item) return;
+
+      pushUndoSnapshot();
+      item.done = !item.done;
+
+      if (item.done && isSlotCompleted(item.slotIndex)) {
+        const meta = getSlotMeta(item.slotIndex);
+        showToast(`${meta.dayLabel} (${meta.slotLabel}) completed & archived!`, 'success');
+      }
+
+      saveState();
+      render();
+    }
+
+    function toggleEntireSlot(slotIndex) {
+      const slotItems = state.items.filter((it) => it.slotIndex === slotIndex);
+      if (slotItems.length === 0) return;
+
+      pushUndoSnapshot();
+      const allDone = slotItems.every((it) => it.done);
+      slotItems.forEach((it) => {
+        it.done = !allDone;
+      });
+
+      const meta = getSlotMeta(slotIndex);
+      if (!allDone) {
+        showToast(`${meta.dayLabel} (${meta.slotLabel}) marked done & hidden!`, 'success');
+      } else {
+        showToast(`Restored ${meta.dayLabel} (${meta.slotLabel}) to schedule`, 'info');
+      }
+
+      saveState();
+      render();
+    }
+
+    function markSlotMissed(slotIndex) {
+      pushUndoSnapshot();
+      if (!state.skippedSlots) state.skippedSlots = [];
+      if (!state.skippedSlots.includes(slotIndex)) {
+        state.skippedSlots.push(slotIndex);
+      }
+
+      const moved = runGlobalWaterFillingReschedule(slotIndex + 1);
+      const meta = getSlotMeta(slotIndex);
+      state.lastRescheduleInfo = `<strong>${escapeHtml(meta.dayLabel)} (${escapeHtml(meta.slotLabel)})</strong> was marked missed. Redistributed <strong>${moved}</strong> chapter${moved === 1 ? '' : 's'} evenly across remaining open blocks.`;
+
+      saveState();
+      render();
+      showToast('Missed block redistributed evenly', 'info');
+    }
+
+    function restoreSkippedSlot(slotIndex) {
+      pushUndoSnapshot();
+      state.skippedSlots = (state.skippedSlots || []).filter((s) => s !== slotIndex);
+      runGlobalWaterFillingReschedule(0);
+      const meta = getSlotMeta(slotIndex);
+      state.lastRescheduleInfo = `Restored <strong>${escapeHtml(meta.dayLabel)} (${escapeHtml(meta.slotLabel)})</strong> and rebalanced remaining chapters.`;
+      saveState();
+      render();
+      showToast('Block restored & schedule rebalanced', 'success');
+    }
+
+    function rebalanceRemainingSchedule() {
+      pushUndoSnapshot();
+      const moved = runGlobalWaterFillingReschedule(0);
+      if (moved > 0) {
+        state.lastRescheduleInfo = `Rebalanced <strong>${moved}</strong> remaining chapter${moved === 1 ? '' : 's'} evenly across open blocks without touching completed blocks.`;
+        showToast(`Rebalanced ${moved} chapters`, 'success');
+      } else {
+        showToast('Schedule is already evenly balanced!', 'info');
+      }
+      saveState();
+      render();
+    }
+
+    /**
+     * ============================================================================
+     * TAP-TO-SWAP & MOVE CHAPTERS
+     * ============================================================================
+     */
     function startSwap(itemId) {
       if (swapSourceId === itemId) {
         cancelSwap();
@@ -1510,48 +1575,47 @@
         cancelSwap();
         return;
       }
-      const sourceItem = state.items.find((it) => it.id === swapSourceId);
-      const targetItem = state.items.find((it) => it.id === targetItemId);
-      if (!sourceItem || !targetItem) {
+
+      const src = state.items.find((it) => it.id === swapSourceId);
+      const dst = state.items.find((it) => it.id === targetItemId);
+      if (!src || !dst) {
         cancelSwap();
         return;
       }
 
-      pushHistory();
+      pushUndoSnapshot();
+      const tempSlot = src.slotIndex;
+      src.slotIndex = dst.slotIndex;
+      dst.slotIndex = tempSlot;
 
-      // Swap slotIndex and also swap array positions so within-block swaps visibly reorder
-      const tempSlot = sourceItem.slotIndex;
-      sourceItem.slotIndex = targetItem.slotIndex;
-      targetItem.slotIndex = tempSlot;
-
-      const idxA = state.items.indexOf(sourceItem);
-      const idxB = state.items.indexOf(targetItem);
-      if (idxA !== -1 && idxB !== -1) {
-        state.items[idxA] = targetItem;
-        state.items[idxB] = sourceItem;
-      }
+      // Also swap their array positions so intra-block swaps visually change order
+      const srcIdx = state.items.indexOf(src);
+      const dstIdx = state.items.indexOf(dst);
+      state.items[srcIdx] = dst;
+      state.items[dstIdx] = src;
 
       swapSourceId = null;
       saveState();
       render();
-      showToast(`Swapped "${formatChapterDisplay(sourceItem)}" ↔ "${formatChapterDisplay(targetItem)}".`, 'success');
+      showToast('Swapped chapter positions!', 'success');
     }
 
     function moveChapterToSlot(targetSlotIndex) {
       if (!swapSourceId) return;
-      const sourceItem = state.items.find((it) => it.id === swapSourceId);
-      if (!sourceItem) {
+      const src = state.items.find((it) => it.id === swapSourceId);
+      if (!src) {
         cancelSwap();
         return;
       }
 
-      pushHistory();
-      sourceItem.slotIndex = targetSlotIndex;
-      const meta = getSlotMeta(targetSlotIndex);
+      pushUndoSnapshot();
+      src.slotIndex = targetSlotIndex;
       swapSourceId = null;
       saveState();
       render();
-      showToast(`Moved "${formatChapterDisplay(sourceItem)}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
+
+      const meta = getSlotMeta(targetSlotIndex);
+      showToast(`Moved to ${meta.dayLabel} (${meta.slotLabel})`, 'success');
     }
 
     /**
@@ -1561,43 +1625,52 @@
      */
     function selectStudyType(category) {
       selectedStudyCategory = category;
-      const types = ['New', 'Revision', 'Practice'];
-      const activeStyles = {
-        New: 'bg-indigo-500/15 border-indigo-500/60 ring-1 ring-indigo-500/40',
-        Revision: 'bg-zinc-800/90 border-zinc-400/70 ring-1 ring-zinc-400/40',
-        Practice: 'bg-amber-500/15 border-amber-500/60 ring-1 ring-amber-500/40',
+      const styles = {
+        New: {
+          active: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-indigo-500/15 border-indigo-500/60 ring-1 ring-indigo-500/40',
+          inactive: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700',
+        },
+        Revision: {
+          active: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-emerald-500/15 border-emerald-500/60 ring-1 ring-emerald-500/40',
+          inactive: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700',
+        },
+        Practice: {
+          active: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-amber-500/15 border-amber-500/60 ring-1 ring-amber-500/40',
+          inactive: 'p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700',
+        },
       };
-      const inactiveStyle = 'bg-zinc-950 border-zinc-800 hover:border-zinc-700';
 
-      types.forEach((t) => {
-        const btn = document.getElementById(`study-box-${t}`);
+      ['New', 'Revision', 'Practice'].forEach((cat) => {
+        const btn = document.getElementById(`study-box-${cat}`);
         if (!btn) return;
-        const isActive = t === category;
-        btn.className = `p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 ${isActive ? activeStyles[t] : inactiveStyle}`;
-        btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+        btn.className = cat === category ? styles[cat].active : styles[cat].inactive;
+        btn.setAttribute('aria-checked', cat === category ? 'true' : 'false');
       });
     }
 
-    function populateCourseDropdown(selectedKey) {
+    function populateCourseDropdown(selectedId) {
       const select = document.getElementById('input-course-select');
-      const allSubjects = getAllSubjects();
-      const keys = Object.keys(allSubjects);
+      const subjects = getAllSubjects();
+      const entries = Object.values(subjects);
 
-      if (keys.length === 0) {
-        select.innerHTML = `<option value="">No courses yet — create one below</option>`;
+      if (entries.length === 0) {
+        select.innerHTML = `<option value="__new__">Create your first course below...</option>`;
+        isAddingNewCourse = true;
+        document.getElementById('new-course-fields').classList.remove('hidden');
+        document.getElementById('btn-toggle-new-course').textContent = 'Use Existing';
         return;
       }
 
-      select.innerHTML = keys
-        .map((k) => {
-          const s = allSubjects[k];
-          return `<option value="${escapeHtml(k)}">${escapeHtml(s.name)} (${escapeHtml(s.short)}) — Exam: ${escapeHtml(s.examDate)}</option>`;
-        })
+      select.innerHTML = entries
+        .map(
+          (s) =>
+            `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.short)}) — Exam: ${escapeHtml(s.examDate || formatIsoDateShort(s.examIso))}</option>`
+        )
         .join('');
 
-      if (selectedKey && allSubjects[selectedKey]) {
-        select.value = selectedKey;
-      } else if (state.lastSelectedCourse && allSubjects[state.lastSelectedCourse]) {
+      if (selectedId && subjects[selectedId]) {
+        select.value = selectedId;
+      } else if (state.lastSelectedCourse && subjects[state.lastSelectedCourse]) {
         select.value = state.lastSelectedCourse;
       }
     }
@@ -1605,35 +1678,25 @@
     function openAddModal() {
       editingItemId = null;
       isAddingNewCourse = false;
-
       document.getElementById('chapter-modal-title').textContent = 'Add Chapter';
       document.getElementById('btn-chapter-submit').textContent = 'Auto-Place in Schedule';
       document.getElementById('btn-delete-chapter').classList.add('hidden');
+      document.getElementById('new-course-fields').classList.add('hidden');
+      document.getElementById('btn-toggle-new-course').textContent = '+ New Course';
 
       document.getElementById('input-chapter-number').value = '';
       document.getElementById('input-chapter-title').value = '';
       document.getElementById('input-new-course-name').value = '';
       document.getElementById('input-new-course-short').value = '';
-      document.getElementById('input-new-course-date').value = addDaysToIso(state.startDate || new Date().toISOString().slice(0, 10), 4);
+      document.getElementById('input-new-course-date').value = addDaysToIso(
+        state.startDate || new Date().toISOString().slice(0, 10),
+        5
+      );
 
-      const allSubjects = getAllSubjects();
-      const hasCourses = Object.keys(allSubjects).length > 0;
       populateCourseDropdown(state.lastSelectedCourse);
-
-      const newCourseBox = document.getElementById('new-course-fields');
-      const toggleBtn = document.getElementById('btn-toggle-new-course');
-      if (!hasCourses) {
-        isAddingNewCourse = true;
-        newCourseBox.classList.remove('hidden');
-        toggleBtn.textContent = 'Cancel New Course';
-      } else {
-        newCourseBox.classList.add('hidden');
-        toggleBtn.textContent = '+ New Course';
-      }
-
       selectStudyType('New');
       document.getElementById('add-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('input-chapter-number').focus(), 40);
+      setTimeout(() => document.getElementById('input-chapter-number').focus(), 50);
     }
 
     function openEditModal(itemId) {
@@ -1642,22 +1705,19 @@
 
       editingItemId = itemId;
       isAddingNewCourse = false;
-
       document.getElementById('chapter-modal-title').textContent = 'Edit Chapter';
       document.getElementById('btn-chapter-submit').textContent = 'Save Changes';
       document.getElementById('btn-delete-chapter').classList.remove('hidden');
+      document.getElementById('new-course-fields').classList.add('hidden');
+      document.getElementById('btn-toggle-new-course').textContent = '+ New Course';
 
       const parts = parseChapterParts(item);
       document.getElementById('input-chapter-number').value = parts.chapterNumber;
       document.getElementById('input-chapter-title').value = parts.title;
 
       populateCourseDropdown(item.subject);
-      document.getElementById('new-course-fields').classList.add('hidden');
-      document.getElementById('btn-toggle-new-course').textContent = '+ New Course';
-
       selectStudyType(item.category || 'Revision');
       document.getElementById('add-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('input-chapter-title').focus(), 40);
     }
 
     function closeAddModal() {
@@ -1669,13 +1729,8 @@
       isAddingNewCourse = !isAddingNewCourse;
       const box = document.getElementById('new-course-fields');
       const btn = document.getElementById('btn-toggle-new-course');
-      if (isAddingNewCourse) {
-        box.classList.remove('hidden');
-        btn.textContent = 'Use Existing Course';
-      } else {
-        box.classList.add('hidden');
-        btn.textContent = '+ New Course';
-      }
+      box.classList.toggle('hidden', !isAddingNewCourse);
+      btn.textContent = isAddingNewCourse ? 'Cancel New Course' : '+ New Course';
     }
 
     function handleAddChapterSubmit(event) {
@@ -1683,120 +1738,108 @@
 
       const chapterNumber = document.getElementById('input-chapter-number').value.trim();
       const title = document.getElementById('input-chapter-title').value.trim();
-      if (!title) {
-        showToast('Please enter a chapter title.', 'error');
-        return;
-      }
+      if (!title) return;
 
-      let subjectId = document.getElementById('input-course-select').value;
+      pushUndoSnapshot();
 
-      pushHistory();
+      let courseId = document.getElementById('input-course-select').value;
 
-      if (isAddingNewCourse || !subjectId) {
-        const name = document.getElementById('input-new-course-name').value.trim();
-        const shortRaw = document.getElementById('input-new-course-short').value.trim().toUpperCase();
-        const examIso = document.getElementById('input-new-course-date').value;
+      if (isAddingNewCourse || courseId === '__new__') {
+        const newName = document.getElementById('input-new-course-name').value.trim();
+        const newShort = (document.getElementById('input-new-course-short').value.trim() || newName.slice(0, 4)).toUpperCase();
+        const newDate = document.getElementById('input-new-course-date').value;
 
-        if (!name || !shortRaw || !examIso) {
+        if (!newName || !newDate) {
+          showToast('Please enter a course name and exam date', 'error');
           historyStack.pop();
           updateUndoButton();
-          showToast('Please fill in Course Name, Short Tag, and Final Exam Date.', 'error');
           return;
         }
 
-        const existingSubjects = getAllSubjects();
-        const newId = shortRaw.replace(/[^A-Z0-9]/g, '') || `C${Date.now()}`;
-        const paletteIdx = Object.keys(existingSubjects).length % CUSTOM_COLOR_PALETTE.length;
+        const existingCount = Object.keys(state.customSubjects || {}).length;
+        const color = CUSTOM_COLOR_PALETTE[existingCount % CUSTOM_COLOR_PALETTE.length];
+        courseId = `CUSTOM_${Date.now()}`;
 
-        state.customSubjects = state.customSubjects || {};
-        state.customSubjects[newId] = {
-          id: newId,
-          name,
-          short: shortRaw.slice(0, 6),
-          examIso,
-          examDate: formatIsoDateShort(examIso),
-          color: CUSTOM_COLOR_PALETTE[paletteIdx],
+        if (!state.customSubjects) state.customSubjects = {};
+        state.customSubjects[courseId] = {
+          id: courseId,
+          name: newName,
+          short: newShort,
+          examIso: newDate,
+          examDate: formatIsoDateShort(newDate),
+          color,
         };
-        subjectId = newId;
       }
 
-      // Sticky course selection for next time
-      state.lastSelectedCourse = subjectId;
+      // Stick the chosen course for the next chapter added
+      state.lastSelectedCourse = courseId;
 
-      const weight = selectedStudyCategory === 'New' ? 1.3 : selectedStudyCategory === 'Practice' ? 1.4 : 0.8;
+      const weight =
+        selectedStudyCategory === 'New'
+          ? 1.3
+          : selectedStudyCategory === 'Practice'
+            ? 1.4
+            : 0.8;
 
       if (editingItemId) {
         const item = state.items.find((it) => it.id === editingItemId);
         if (item) {
-          const courseChanged = item.subject !== subjectId;
+          const courseChanged = item.subject !== courseId;
           item.chapterNumber = chapterNumber;
           item.title = title;
-          item.subject = subjectId;
+          item.subject = courseId;
           item.category = selectedStudyCategory;
           item.weight = weight;
           if (courseChanged && !item.done) {
-            item.slotIndex = findBestSlotForNewChapter(subjectId, selectedStudyCategory);
+            item.slotIndex = findBestSlotForNewChapter(courseId, selectedStudyCategory);
           }
-          saveState();
-          closeAddModal();
-          render();
-          showToast(`Updated "${formatChapterDisplay(item)}".`, 'success');
-          return;
         }
+        closeAddModal();
+        saveState();
+        render();
+        showToast('Chapter updated!', 'success');
+      } else {
+        const sameSubjCount = state.items.filter((it) => it.subject === courseId).length;
+        const bestSlot = findBestSlotForNewChapter(courseId, selectedStudyCategory);
+        state.items.push({
+          id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          subject: courseId,
+          chapterNumber,
+          title,
+          category: selectedStudyCategory,
+          weight,
+          order: sameSubjCount + 1,
+          slotIndex: bestSlot,
+          done: false,
+        });
+        closeAddModal();
+        saveState();
+        render();
+        const meta = getSlotMeta(bestSlot);
+        showToast(`Placed in ${meta.dayLabel} (${meta.slotLabel})`, 'success');
       }
-
-      const maxOrder = state.items
-        .filter((it) => it.subject === subjectId)
-        .reduce((max, it) => Math.max(max, it.order || 0), 0);
-
-      const bestSlot = findBestSlotForNewChapter(subjectId, selectedStudyCategory);
-      const newItem = {
-        id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        subject: subjectId,
-        chapterNumber,
-        title,
-        category: selectedStudyCategory,
-        weight,
-        order: maxOrder + 1,
-        slotIndex: bestSlot,
-        done: false,
-      };
-
-      state.items.push(newItem);
-      const meta = getSlotMeta(bestSlot);
-      saveState();
-      closeAddModal();
-      render();
-      showToast(`Added "${formatChapterDisplay(newItem)}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
     }
 
     function deleteEditingChapter() {
       if (!editingItemId) return;
-      const item = state.items.find((it) => it.id === editingItemId);
-      if (!item) return;
-
-      pushHistory();
+      pushUndoSnapshot();
       state.items = state.items.filter((it) => it.id !== editingItemId);
       if (swapSourceId === editingItemId) swapSourceId = null;
-      saveState();
       closeAddModal();
+      saveState();
       render();
-      showToast(`Deleted "${formatChapterDisplay(item)}".`, 'info');
+      showToast('Chapter deleted', 'info');
     }
 
     /**
      * ============================================================================
-     * RESET / START FRESH / COPY STATUS / UI CONTROLS
+     * PLAN SETUP, RESET & COPY STATUS
      * ============================================================================
      */
     function openResetModal() {
       const startInput = document.getElementById('input-fresh-start');
-      const daysInput = document.getElementById('input-fresh-days');
       if (startInput && !startInput.value) {
         startInput.value = new Date().toISOString().slice(0, 10);
-      }
-      if (daysInput) {
-        daysInput.value = state.numDays || 9;
       }
       document.getElementById('reset-modal').classList.remove('hidden');
     }
@@ -1806,93 +1849,69 @@
     }
 
     function confirmStartFresh() {
-      const startDate = document.getElementById('input-fresh-start').value || new Date().toISOString().slice(0, 10);
-      const numDays = document.getElementById('input-fresh-days').value || 9;
-      pushHistory();
+      pushUndoSnapshot();
+      const startDate = document.getElementById('input-fresh-start').value;
+      const numDays = document.getElementById('input-fresh-days').value;
       state = createFreshEmptyState(startDate, numDays);
       swapSourceId = null;
-      saveState();
       closeResetModal();
+      saveState();
       render();
-      showToast('Started a fresh schedule! Tap + Add to add your courses.', 'success');
+      showToast('Fresh empty schedule created! Tap + Add to add your courses.', 'success');
     }
 
     function confirmReset() {
-      pushHistory();
+      pushUndoSnapshot();
       state = createSampleState();
       swapSourceId = null;
-      saveState();
       closeResetModal();
-      render();
-      showToast('Reset to the sample finals plan.', 'info');
-    }
-
-    function toggleProgressPanel() {
-      isProgressExpanded = !isProgressExpanded;
-      const panel = document.getElementById('progress-panel');
-      const chevron = document.getElementById('progress-chevron');
-      if (isProgressExpanded) {
-        panel.classList.remove('hidden');
-        chevron.classList.add('rotate-180');
-      } else {
-        panel.classList.add('hidden');
-        chevron.classList.remove('rotate-180');
-      }
-    }
-
-    function switchView(viewName) {
-      state.currentView = viewName;
       saveState();
       render();
+      showToast('Reset to sample finals plan', 'info');
     }
 
-    function setArchiveSubTab(tab) {
-      archiveSubTab = tab === 'missed' ? 'missed' : 'finished';
-      renderArchiveView();
-    }
-
-    async function copyStatusSummary() {
+    function copyStatusSummary() {
       const subjects = getAllSubjects();
       const total = state.items.length;
-      const done = state.items.filter((i) => i.done).length;
+      const done = state.items.filter((it) => it.done).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
 
       const lines = [`Finals Study Progress: ${done}/${total} (${pct}%)`];
       Object.values(subjects).forEach((s) => {
-        const sItems = state.items.filter((i) => i.subject === s.id);
-        const sDone = sItems.filter((i) => i.done).length;
-        lines.push(`- ${s.short} (${s.examDate}): ${sDone}/${sItems.length}`);
+        const sItems = state.items.filter((it) => it.subject === s.id);
+        const sDone = sItems.filter((it) => it.done).length;
+        lines.push(`- ${s.name} (${s.short}): ${sDone}/${sItems.length}`);
       });
 
       const text = lines.join('\n');
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast('Progress summary copied to clipboard!', 'success');
-      } catch (e) {
-        showToast('Could not copy automatically.', 'error');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast('Status copied to clipboard!', 'success'),
+          () => showToast('Could not copy to clipboard', 'error')
+        );
+      } else {
+        showToast('Clipboard unavailable in this browser', 'error');
       }
     }
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       if (!container) return;
-
-      const styles = {
+      const colors = {
         success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
         error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
         info: 'bg-zinc-900/95 border-zinc-700 text-zinc-200',
       };
-
       const toast = document.createElement('div');
-      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
       toast.textContent = message;
       container.appendChild(toast);
 
       setTimeout(() => {
         toast.style.opacity = '0';
-        toast.style.transform = 'translateY(6px)';
+        toast.style.transform = 'translateY(8px)';
         setTimeout(() => toast.remove(), 300);
-      }, 3200);
+      }, 2800);
     }
 
     /**
@@ -1913,42 +1932,51 @@
     function renderProgress() {
       const subjects = getAllSubjects();
       const total = state.items.length;
-      const done = state.items.filter((i) => i.done).length;
+      const done = state.items.filter((it) => it.done).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
 
-      document.getElementById('progress-toggle-label').textContent = `Progress (${pct}%)`;
-      document.getElementById('overall-summary-text').textContent = `${done} of ${total} completed (${pct}%)`;
+      const toggleLabel = document.getElementById('progress-toggle-label');
+      if (toggleLabel) toggleLabel.textContent = `Progress (${pct}%)`;
 
-      const archiveCount = done + (state.skippedSlots ? state.skippedSlots.length : 0);
-      document.getElementById('archive-total-count').textContent = String(archiveCount);
+      const summaryEl = document.getElementById('overall-summary-text');
+      if (summaryEl) summaryEl.textContent = `${done} of ${total} completed (${pct}%)`;
 
-      const cardsEl = document.getElementById('progress-cards');
-      const subjectList = Object.values(subjects);
-      if (subjectList.length === 0) {
-        cardsEl.innerHTML = `<p class="text-xs text-zinc-500 col-span-full">No courses yet. Tap <strong>+ Add</strong> to create your first course.</p>`;
+      const archiveBadge = document.getElementById('archive-total-count');
+      if (archiveBadge) {
+        const archiveTotal =
+          done + getCompletedSlotIndices().length + (state.skippedSlots || []).length;
+        archiveBadge.textContent = String(archiveTotal);
+      }
+
+      const cardsContainer = document.getElementById('progress-cards');
+      if (!cardsContainer) return;
+
+      const subjList = Object.values(subjects);
+      if (subjList.length === 0) {
+        cardsContainer.innerHTML = `<p class="text-xs text-zinc-500 col-span-full">Add a course to track progress.</p>`;
         return;
       }
 
-      cardsEl.innerHTML = subjectList
-        .map((subj) => {
-          const items = state.items.filter((i) => i.subject === subj.id);
-          const sDone = items.filter((i) => i.done).length;
+      cardsContainer.innerHTML = subjList
+        .map((s) => {
+          const items = state.items.filter((it) => it.subject === s.id);
+          const sDone = items.filter((it) => it.done).length;
           const sPct = items.length ? Math.round((sDone / items.length) * 100) : 0;
           return `
             <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3">
               <div class="flex items-center justify-between gap-2 mb-1.5">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="w-2 h-2 rounded-full ${subj.color.dot} shrink-0"></span>
-                  <span class="text-xs font-semibold text-white truncate">${escapeHtml(subj.name)}</span>
+                  <span class="w-2 h-2 rounded-full shrink-0 ${s.color.dot}"></span>
+                  <span class="text-xs font-semibold text-white truncate">${escapeHtml(s.name)}</span>
                 </div>
-                <span class="text-[11px] font-bold ${subj.color.text} shrink-0">${sPct}%</span>
+                <span class="text-[11px] font-bold ${s.color.text} shrink-0">${sPct}%</span>
               </div>
-              <div class="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden mb-1.5">
-                <div class="h-full rounded-full ${subj.color.bar} transition-all duration-300" style="width: ${sPct}%"></div>
+              <div class="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300 ${s.color.bar}" style="width: ${sPct}%"></div>
               </div>
-              <div class="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>${sDone}/${items.length} chapters</span>
-                <span>Exam: ${escapeHtml(subj.examDate)}</span>
+              <div class="flex items-center justify-between text-[10px] text-zinc-500 mt-1.5">
+                <span>${sDone} / ${items.length} done</span>
+                <span>Exam: ${escapeHtml(s.examDate || formatIsoDateShort(s.examIso))}</span>
               </div>
             </div>
           `;
@@ -1958,19 +1986,23 @@
 
     function renderSwapBanner() {
       const banner = document.getElementById('swap-banner');
-      const textEl = document.getElementById('swap-banner-text');
+      const text = document.getElementById('swap-banner-text');
+      if (!banner || !text) return;
+
       if (!swapSourceId) {
         banner.classList.add('hidden');
         return;
       }
-      const item = state.items.find((it) => it.id === swapSourceId);
-      if (!item) {
+
+      const src = state.items.find((it) => it.id === swapSourceId);
+      if (!src) {
         swapSourceId = null;
         banner.classList.add('hidden');
         return;
       }
+
       banner.classList.remove('hidden');
-      textEl.innerHTML = `Swapping <strong class="text-white">${escapeHtml(formatChapterDisplay(item))}</strong> — tap <strong class="text-amber-300">Swap Here</strong> on another chapter or <strong class="text-amber-300">Move Here</strong> on any block.`;
+      text.innerHTML = `Swapping <strong class="text-white">${escapeHtml(formatChapterDisplay(src))}</strong> — tap <strong>Swap Here</strong> on any other chapter (or <strong>Move Here</strong> on an open block).`;
     }
 
     function renderScheduleView() {
@@ -1979,23 +2011,11 @@
       const subjects = getAllSubjects();
       const skippedSet = new Set(state.skippedSlots || []);
 
-      // Determine the first active (non-skipped, has unfinished items) slot for "Up Next" badge
-      const allStudySlots = getAllStudySlots();
-      let upNextSlotIndex = null;
-      for (const s of allStudySlots) {
-        if (skippedSet.has(s.index)) continue;
-        const pending = state.items.some((it) => it.slotIndex === s.index && !it.done);
-        if (pending) {
-          upNextSlotIndex = s.index;
-          break;
-        }
-      }
-
-      if (state.items.length === 0 && Object.keys(subjects).length === 0) {
+      if (state.items.length === 0) {
         container.innerHTML = `
-          <div class="rounded-2xl bg-zinc-900/60 border border-dashed border-zinc-800 p-8 text-center">
-            <p class="text-sm font-semibold text-white">Your schedule is ready for your courses</p>
-            <p class="text-xs text-zinc-400 mt-1">Tap <strong>+ Add</strong> at the top to add your first course and chapter.</p>
+          <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-8 text-center">
+            <p class="text-sm font-bold text-white">Your schedule is empty</p>
+            <p class="text-xs text-zinc-400 mt-1">Tap <strong>+ Add</strong> at the top to add your courses and chapters.</p>
             <button type="button" onclick="openAddModal()"
               class="mt-4 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
               + Add First Chapter
@@ -2005,12 +2025,25 @@
         return;
       }
 
+      // Find the first active open slot for the "Up Next" badge
+      const allSlots = getAllStudySlots();
+      const firstOpenSlot = allSlots.find((s) => {
+        if (skippedSet.has(s.index) || isSlotCompleted(s.index)) return false;
+        return state.items.some((it) => it.slotIndex === s.index && !it.done);
+      });
+      const upNextIndex = firstOpenSlot ? firstOpenSlot.index : -1;
+
       container.innerHTML = days
         .map((day) => {
           const visibleSlots = day.slots.filter((slot) => {
             if (slot.type !== 'study') return true;
-            return !skippedSet.has(slot.index);
+            return !skippedSet.has(slot.index) && !isSlotCompleted(slot.index);
           });
+
+          // Hide days whose study blocks are all finished or missed
+          if (visibleSlots.length === 0) {
+            return '';
+          }
 
           const examSubj = day.examSubject ? subjects[day.examSubject] : null;
           const tagClass = examSubj
@@ -2020,38 +2053,38 @@
           const slotsHtml = visibleSlots
             .map((slot) => {
               if (slot.type === 'exam') {
-                const s = subjects[slot.subject];
-                const badgeStyle = s ? s.color.badge : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+                const subj = subjects[slot.subject];
+                const badgeCls = subj ? subj.color.badge : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
                 return `
-                  <div class="rounded-xl p-4 border ${badgeStyle} flex flex-col justify-between min-h-[120px]">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-extrabold tracking-wider uppercase">${escapeHtml(slot.label)}</span>
+                  <div class="rounded-xl border p-3.5 flex flex-col justify-between ${badgeCls}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-extrabold tracking-wider uppercase">${escapeHtml(slot.label)}</span>
                       <span class="text-[11px] font-semibold opacity-90">Good Luck!</span>
                     </div>
-                    <div class="mt-3">
-                      <p class="text-sm font-bold text-white">${escapeHtml(slot.time)}</p>
-                    </div>
+                    <p class="text-sm font-bold text-white mt-2">${escapeHtml(slot.time)}</p>
                   </div>
                 `;
               }
 
               if (slot.type === 'rest') {
                 return `
-                  <div class="rounded-xl p-4 bg-zinc-950/60 border border-zinc-800/70 flex flex-col justify-center min-h-[120px]">
-                    <p class="text-xs font-semibold text-zinc-400">${escapeHtml(slot.label)}</p>
-                    <p class="text-xs text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
+                  <div class="rounded-xl bg-zinc-950/50 border border-zinc-800/70 p-3.5 flex flex-col justify-center">
+                    <p class="text-xs font-semibold text-zinc-300">${escapeHtml(slot.label)}</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
                   </div>
                 `;
               }
 
-              // Study Block
-              const slotItems = state.items.filter((it) => it.slotIndex === slot.index);
-              const isUpNext = slot.index === upNextSlotIndex;
-              const allDone = slotItems.length > 0 && slotItems.every((it) => it.done);
+              // Study block
+              const items = state.items.filter((it) => it.slotIndex === slot.index);
+              const isUpNext = slot.index === upNextIndex;
+              const subjIds = [...new Set(items.map((it) => it.subject))];
 
-              // Unique subject pills for this block
-              const subjIdsInSlot = [...new Set(slotItems.map((it) => it.subject))];
-              const subjPills = subjIdsInSlot
+              const cardBorder = isUpNext
+                ? 'border-indigo-500/50 bg-indigo-950/15 ring-1 ring-indigo-500/20'
+                : 'border-zinc-800/90 bg-zinc-950/75';
+
+              const subjectPills = subjIds
                 .map((sid) => {
                   const s = subjects[sid];
                   if (!s) return '';
@@ -2059,107 +2092,89 @@
                 })
                 .join('');
 
-              const cardBorder = isUpNext
-                ? 'border-indigo-500/60 bg-indigo-950/15 ring-1 ring-indigo-500/20'
-                : allDone
-                  ? 'border-emerald-500/30 bg-emerald-950/10'
-                  : 'border-zinc-800 bg-zinc-950/70';
-
               const itemsHtml =
-                slotItems.length > 0
-                  ? slotItems
-                      .map((item) => {
-                        const subj = subjects[item.subject];
-                        const isSwapSource = swapSourceId === item.id;
-                        const isSwapTarget = swapSourceId && swapSourceId !== item.id;
-                        const rowHighlight = isSwapSource
-                          ? 'bg-amber-500/15 ring-1 ring-amber-500/50 rounded-lg px-2 py-1.5 -mx-2'
-                          : 'py-1';
-
-                        return `
-                          <div class="flex items-start justify-between gap-2 ${rowHighlight}">
-                            <label class="flex items-start gap-2.5 cursor-pointer min-w-0 flex-1">
-                              <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItemDone('${item.id}')"
-                                class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500/40 shrink-0 cursor-pointer" />
-                              <div class="min-w-0 flex-1">
-                                <p class="text-xs leading-snug ${item.done ? 'line-through text-zinc-500' : 'text-zinc-100 font-medium'}">
-                                  ${escapeHtml(formatChapterDisplay(item))}
-                                </p>
-                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                                  ${renderCategoryBadge(item.category)}
-                                  ${subj ? `<span class="text-[10px] font-semibold ${subj.color.text}">${escapeHtml(subj.short)}</span>` : ''}
-                                </div>
-                              </div>
-                            </label>
-                            <div class="shrink-0 flex items-center">
-                              ${
-                                isSwapTarget
-                                  ? `<button type="button" onclick="completeSwap('${item.id}')"
-                                      class="px-2 py-1 text-[10px] font-semibold rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/35 transition">
-                                      Swap Here
-                                    </button>`
-                                  : `<button type="button" onclick="startSwap('${item.id}')" title="${isSwapSource ? 'Cancel swap' : 'Swap chapter position'}"
-                                      class="p-1 rounded-lg ${isSwapSource ? 'text-amber-300 bg-amber-500/20' : 'text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800'} transition">
-                                      <span class="text-xs font-bold leading-none">⇄</span>
-                                    </button>`
-                              }
-                            </div>
-                          </div>
-                        `;
-                      })
-                      .join('')
-                  : `
-                    <div class="py-4 text-center">
-                      <p class="text-xs text-zinc-500">Open buffer block</p>
+                items.length === 0
+                  ? `
+                    <div class="py-4 text-center space-y-2">
+                      <p class="text-[11px] text-zinc-500">Open buffer block</p>
                       ${
                         swapSourceId
                           ? `<button type="button" onclick="moveChapterToSlot(${slot.index})"
-                              class="mt-2 px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/35 transition">
+                              class="px-3 py-1 text-[11px] font-semibold rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/30 transition">
                               Move Here
                             </button>`
                           : ''
                       }
                     </div>
-                  `;
+                  `
+                  : `<div class="space-y-2 my-3">
+                      ${items
+                        .map((item) => {
+                          const s = subjects[item.subject];
+                          const isSwapSrc = swapSourceId === item.id;
+                          const rowHighlight = isSwapSrc
+                            ? 'bg-amber-500/15 border-amber-500/50 ring-1 ring-amber-500/30'
+                            : 'bg-zinc-900/50 border-transparent hover:border-zinc-800';
 
-              const moveHereFooter =
-                swapSourceId && slotItems.length > 0 && !slotItems.some((it) => it.id === swapSourceId)
-                  ? `<button type="button" onclick="moveChapterToSlot(${slot.index})"
-                      class="w-full mb-2 py-1.5 text-[11px] font-semibold rounded-lg bg-amber-500/15 text-amber-200 border border-amber-500/35 hover:bg-amber-500/25 transition">
-                      + Move Chapter to This Block
-                    </button>`
-                  : '';
+                          const swapActionHtml = isSwapSrc
+                            ? `<button type="button" onclick="cancelSwap()" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500/25 text-amber-200 shrink-0">Selected</button>`
+                            : swapSourceId
+                              ? `<button type="button" onclick="completeSwap('${item.id}')" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500 text-zinc-950 hover:bg-amber-400 transition shrink-0">Swap Here</button>`
+                              : `<button type="button" onclick="startSwap('${item.id}')" title="Swap chapter position"
+                                  class="p-1 rounded-md text-zinc-500 hover:text-amber-300 hover:bg-zinc-800 transition shrink-0">
+                                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                                  </svg>
+                                </button>`;
 
-              return `
-                <div class="rounded-xl p-3.5 border ${cardBorder} flex flex-col justify-between gap-3">
-                  <div>
-                    <div class="flex items-start justify-between gap-2 mb-2.5">
-                      <div>
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-xs font-bold text-white">${escapeHtml(slot.label)}</span>
-                          ${isUpNext ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Up Next</span>` : ''}
-                        </div>
-                        <p class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(slot.time)}</p>
-                      </div>
-                      <div class="flex flex-wrap items-center justify-end gap-1">${subjPills}</div>
-                    </div>
+                          return `
+                            <div class="flex items-start gap-2.5 p-1.5 -mx-1.5 rounded-lg border transition ${rowHighlight}">
+                              <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItemDone('${item.id}')"
+                                class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0" />
+                              <div class="min-w-0 flex-1">
+                                <p class="text-xs leading-snug ${item.done ? 'line-through text-zinc-500' : 'text-zinc-100'}">${escapeHtml(formatChapterDisplay(item))}</p>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                  ${renderCategoryBadge(item.category)}
+                                  ${s ? `<span class="text-[10px] font-semibold ${s.color.text}">${escapeHtml(s.short)}</span>` : ''}
+                                </div>
+                              </div>
+                              ${swapActionHtml}
+                            </div>
+                          `;
+                        })
+                        .join('')}
+                    </div>`;
 
-                    <div class="space-y-2">${itemsHtml}</div>
-                  </div>
-
-                  <div class="pt-2 border-t border-zinc-800/70">
-                    ${moveHereFooter}
-                    <div class="flex items-center justify-between gap-2">
-                      <button type="button" onclick="toggleEntireSlot(${slot.index})" ${slotItems.length === 0 ? 'disabled' : ''}
-                        class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 transition">
-                        ${allDone ? 'Unmark Block' : 'Mark Block Done'}
+              const footerActions =
+                items.length > 0
+                  ? `
+                    <div class="flex items-center justify-between gap-2 pt-2.5 mt-auto border-t border-zinc-800/80">
+                      <button type="button" onclick="toggleEntireSlot(${slot.index})"
+                        class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-zinc-800/90 text-zinc-200 hover:bg-zinc-700 transition">
+                        Mark Block Done
                       </button>
                       <button type="button" onclick="markSlotMissed(${slot.index})"
                         class="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg bg-rose-950/50 text-rose-300 border border-rose-500/30 hover:bg-rose-950/80 transition">
                         Didn't Finish
                       </button>
                     </div>
+                  `
+                  : '';
+
+              return `
+                <div class="rounded-xl border p-3.5 flex flex-col ${cardBorder}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-bold text-white">${escapeHtml(slot.label)}</span>
+                        ${isUpNext ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Up Next</span>` : ''}
+                      </div>
+                      <p class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(slot.time)}</p>
+                    </div>
+                    <div class="flex flex-wrap justify-end gap-1">${subjectPills}</div>
                   </div>
+                  ${itemsHtml}
+                  ${footerActions}
                 </div>
               `;
             })
@@ -2172,108 +2187,127 @@
                 <span class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${tagClass}">${escapeHtml(day.tag)}</span>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                ${slotsHtml || `<p class="text-xs text-zinc-500 col-span-full">All study blocks on this day were marked missed.</p>`}
+                ${slotsHtml}
               </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      if (!container.innerHTML.trim()) {
+        container.innerHTML = `
+          <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/30 p-8 text-center">
+            <p class="text-sm font-bold text-emerald-300">All scheduled study blocks are done!</p>
+            <p class="text-xs text-zinc-400 mt-1">You can review or restore completed blocks anytime in the <strong>Finished &amp; Missed</strong> tab.</p>
+            <button type="button" onclick="switchView('archive')"
+              class="mt-4 px-4 py-2 text-xs font-semibold rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white transition">
+              View Finished &amp; Missed
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function renderChecklistView() {
+      const container = document.getElementById('view-checklist');
+      const subjects = getAllSubjects();
+      const subjList = Object.values(subjects);
+
+      if (subjList.length === 0) {
+        container.innerHTML = `<p class="text-xs text-zinc-500 text-center py-8">No courses yet. Tap <strong>+ Add</strong> to get started.</p>`;
+        return;
+      }
+
+      container.innerHTML = subjList
+        .map((s) => {
+          const items = state.items
+            .filter((it) => it.subject === s.id)
+            .sort((a, b) => (a.order || 0) - (b.order || 0));
+          const doneCount = items.filter((it) => it.done).length;
+
+          const rowsHtml =
+            items.length === 0
+              ? `<p class="text-xs text-zinc-500 py-3">No chapters added for this course yet.</p>`
+              : items
+                  .map((item) => {
+                    const meta = getSlotMeta(item.slotIndex);
+                    const isSwapSrc = swapSourceId === item.id;
+                    const rowHighlight = isSwapSrc
+                      ? 'bg-amber-500/15 border-amber-500/50'
+                      : 'bg-zinc-950/70 border-zinc-800/80 hover:border-zinc-700';
+
+                    const swapBtn = isSwapSrc
+                      ? `<button type="button" onclick="event.stopPropagation(); cancelSwap()" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500/25 text-amber-200 shrink-0">Selected</button>`
+                      : swapSourceId
+                        ? `<button type="button" onclick="event.stopPropagation(); completeSwap('${item.id}')" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500 text-zinc-950 hover:bg-amber-400 transition shrink-0">Swap Here</button>`
+                        : `<button type="button" onclick="event.stopPropagation(); startSwap('${item.id}')" title="Swap chapter position"
+                            class="p-1.5 rounded-lg text-zinc-500 hover:text-amber-300 hover:bg-zinc-800 transition shrink-0">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                            </svg>
+                          </button>`;
+
+                    return `
+                      <div onclick="openEditModal('${item.id}')"
+                        class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition cursor-pointer ${rowHighlight}">
+                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                          <input type="checkbox" ${item.done ? 'checked' : ''}
+                            onclick="event.stopPropagation()"
+                            onchange="toggleItemDone('${item.id}')"
+                            class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0" />
+                          <div class="min-w-0 flex-1">
+                            <p class="text-xs font-medium ${item.done ? 'line-through text-zinc-500' : 'text-zinc-100'}">${escapeHtml(formatChapterDisplay(item))}</p>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                              ${renderCategoryBadge(item.category)}
+                              <span class="text-[10px] text-zinc-500">${escapeHtml(meta.dayLabel)} • ${escapeHtml(meta.slotLabel)}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          ${swapBtn}
+                          <button type="button" onclick="event.stopPropagation(); openEditModal('${item.id}')" title="Edit chapter"
+                            class="p-1.5 rounded-lg text-zinc-500 hover:text-emerald-300 hover:bg-zinc-800 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('');
+
+          return `
+            <div class="rounded-2xl bg-zinc-900/55 border border-zinc-800/80 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full ${s.color.dot}"></span>
+                  <h2 class="text-sm font-bold text-white">${escapeHtml(s.name)}</h2>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>
+                </div>
+                <span class="text-xs text-zinc-400">${doneCount}/${items.length} done • Exam: ${escapeHtml(s.examDate || formatIsoDateShort(s.examIso))}</span>
+              </div>
+              <p class="text-[11px] text-zinc-500">Tap any chapter to edit its number, title, course, or study type.</p>
+              <div class="space-y-2">${rowsHtml}</div>
             </div>
           `;
         })
         .join('');
     }
 
-    function renderChecklistView() {
-      const container = document.getElementById('view-checklist');
-      const subjects = getAllSubjects();
-      const subjectList = Object.values(subjects);
-
-      if (subjectList.length === 0) {
-        container.innerHTML = `
-          <div class="rounded-2xl bg-zinc-900/60 border border-dashed border-zinc-800 p-8 text-center">
-            <p class="text-xs text-zinc-400">No courses added yet. Tap <strong>+ Add</strong> to add your first chapter.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = `
-        <p class="text-xs text-zinc-400">Tap any chapter row (or the pencil icon) to edit its number, title, course, or study type.</p>
-        ${subjectList
-          .map((subj) => {
-            const items = state.items.filter((it) => it.subject === subj.id);
-            const doneCount = items.filter((it) => it.done).length;
-            const rowsHtml =
-              items.length > 0
-                ? items
-                    .map((item) => {
-                      const meta = getSlotMeta(item.slotIndex);
-                      const isSwapSource = swapSourceId === item.id;
-                      const isSwapTarget = swapSourceId && swapSourceId !== item.id;
-                      return `
-                        <div class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border ${isSwapSource ? 'bg-amber-500/15 border-amber-500/50' : 'bg-zinc-950/70 border-zinc-800/80 hover:border-zinc-700'} transition">
-                          <div class="flex items-center gap-3 min-w-0 flex-1">
-                            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItemDone('${item.id}')"
-                              class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500/40 shrink-0 cursor-pointer" />
-                            <div onclick="openEditModal('${item.id}')" class="min-w-0 flex-1 cursor-pointer">
-                              <p class="text-xs ${item.done ? 'line-through text-zinc-500' : 'text-zinc-100 font-medium'} truncate">
-                                ${escapeHtml(formatChapterDisplay(item))}
-                              </p>
-                              <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                                ${renderCategoryBadge(item.category)}
-                                <span class="text-[10px] text-zinc-500">${escapeHtml(meta.dayLabel)} • ${escapeHtml(meta.slotLabel)}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div class="flex items-center gap-1 shrink-0">
-                            ${
-                              isSwapTarget
-                                ? `<button type="button" onclick="completeSwap('${item.id}')"
-                                    class="px-2 py-1 text-[10px] font-semibold rounded-lg bg-amber-500/20 text-amber-200 border border-amber-500/40 hover:bg-amber-500/35 transition">
-                                    Swap Here
-                                  </button>`
-                                : `<button type="button" onclick="startSwap('${item.id}')" title="Swap chapter position"
-                                    class="p-1.5 rounded-lg ${isSwapSource ? 'text-amber-300 bg-amber-500/20' : 'text-zinc-400 hover:text-white hover:bg-zinc-800'} transition">
-                                    <span class="text-xs font-bold leading-none">⇄</span>
-                                  </button>`
-                            }
-                            <button type="button" onclick="openEditModal('${item.id}')" title="Edit chapter"
-                              class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Edit chapter">
-                              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                              </svg>
-                            </button>
-                          </div>
-                        </div>
-                      `;
-                    })
-                    .join('')
-                : `<p class="text-xs text-zinc-500 py-2">No chapters in this course yet.</p>`;
-
-            return `
-              <div class="rounded-2xl bg-zinc-900/55 border border-zinc-800/80 p-4 space-y-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full ${subj.color.dot}"></span>
-                    <h3 class="text-sm font-bold text-white">${escapeHtml(subj.name)}</h3>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${subj.color.badge}">${escapeHtml(subj.short)}</span>
-                  </div>
-                  <span class="text-xs text-zinc-400">${doneCount}/${items.length} done • Exam ${escapeHtml(subj.examDate)}</span>
-                </div>
-                <div class="space-y-2">${rowsHtml}</div>
-              </div>
-            `;
-          })
-          .join('')}
-      `;
-    }
-
     function renderArchiveView() {
       const container = document.getElementById('view-archive');
       const subjects = getAllSubjects();
       const finishedItems = state.items.filter((it) => it.done);
+      const completedSlots = getCompletedSlotIndices();
       const skippedSlots = state.skippedSlots || [];
 
       const tabFinishedCls =
         archiveSubTab === 'finished'
+          ? 'bg-zinc-800 text-white'
+          : 'text-zinc-400 hover:text-zinc-200';
+      const tabDoneBlocksCls =
+        archiveSubTab === 'doneBlocks'
           ? 'bg-zinc-800 text-white'
           : 'text-zinc-400 hover:text-zinc-200';
       const tabMissedCls =
@@ -2303,6 +2337,33 @@
                     <button type="button" onclick="toggleItemDone('${item.id}')"
                       class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition shrink-0">
                       Unmark
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>`;
+        }
+      } else if (archiveSubTab === 'doneBlocks') {
+        if (completedSlots.length === 0) {
+          bodyHtml = `<p class="text-xs text-zinc-500 text-center py-8">No completed blocks yet. Once every chapter in a block is checked off, it will move here.</p>`;
+        } else {
+          bodyHtml = `<div class="space-y-2">
+            ${completedSlots
+              .map((idx) => {
+                const meta = getSlotMeta(idx);
+                const slotItems = state.items.filter((it) => it.slotIndex === idx);
+                const summary = slotItems.map((it) => formatChapterDisplay(it)).join(' • ');
+                return `
+                  <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-emerald-950/20 border border-emerald-500/25">
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-white">${escapeHtml(meta.dayLabel)} — ${escapeHtml(meta.slotLabel)}</p>
+                      <p class="text-[11px] text-zinc-400">${escapeHtml(meta.time)} • ${slotItems.length} chapter${slotItems.length === 1 ? '' : 's'}</p>
+                      <p class="text-[11px] text-emerald-300/80 truncate mt-0.5">${escapeHtml(summary)}</p>
+                    </div>
+                    <button type="button" onclick="toggleEntireSlot(${idx})"
+                      class="px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-700 hover:bg-zinc-800 transition shrink-0">
+                      Restore Block
                     </button>
                   </div>
                 `;
@@ -2340,9 +2401,12 @@
 
       container.innerHTML = `
         <div class="rounded-2xl bg-zinc-900/55 border border-zinc-800/80 p-4 space-y-4">
-          <div class="inline-flex p-1 rounded-xl bg-zinc-950 border border-zinc-800 gap-1">
+          <div class="inline-flex flex-wrap p-1 rounded-xl bg-zinc-950 border border-zinc-800 gap-1">
             <button type="button" onclick="setArchiveSubTab('finished')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${tabFinishedCls}">
               Finished Chapters (${finishedItems.length})
+            </button>
+            <button type="button" onclick="setArchiveSubTab('doneBlocks')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${tabDoneBlocksCls}">
+              Done Blocks (${completedSlots.length})
             </button>
             <button type="button" onclick="setArchiveSubTab('missed')" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${tabMissedCls}">
               Missed Blocks (${skippedSlots.length})
