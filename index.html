@@ -8,6 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script><!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finals Command Center — Adaptive Study Scheduler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -158,14 +168,15 @@
           <span id="archive-total-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">0</span>
         </button>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="overall-summary-text" class="text-xs text-zinc-400 hidden sm:inline"></span>
-        <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly rebalance all remaining chapters across open blocks"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition">
+
+      <div class="flex items-center gap-2.5 ml-auto">
+        <span id="overall-summary-text" class="text-xs text-zinc-400">0 of 0 completed (0%)</span>
+        <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          <span>Rebalance</span>
+          Rebalance
         </button>
       </div>
     </div>
@@ -176,17 +187,17 @@
     <!-- All Chapters Checklist View -->
     <section id="view-checklist" class="hidden space-y-4"></section>
 
-    <!-- Finished & Missed Blocks View -->
+    <!-- Finished & Missed Archive View -->
     <section id="view-archive" class="hidden space-y-4"></section>
   </main>
 
-  </div><!-- /#app-shell -->
+  </div>
 
-  <!-- Add Chapter / New Course Modal -->
+  <!-- Add / Edit Chapter Modal -->
   <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAddModal()">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-bold text-white">Add Chapter</h3>
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3.5">
+        <h3 id="chapter-modal-title" class="text-base font-bold text-white">Add Chapter</h3>
         <button type="button" onclick="closeAddModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -195,10 +206,18 @@
       </div>
 
       <form id="add-chapter-form" onsubmit="handleAddChapterSubmit(event)" class="space-y-3.5">
-        <div>
-          <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1">Chapter Title</label>
-          <input id="input-chapter-title" type="text" required placeholder="e.g., Ch. 13: Transformers & Attention"
-            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+        <!-- Chapter Number & Chapter Title -->
+        <div class="grid grid-cols-12 gap-2.5">
+          <div class="col-span-4">
+            <label for="input-chapter-number" class="block text-xs font-semibold text-zinc-300 mb-1">Ch. # <span class="text-zinc-500 font-normal">(opt)</span></label>
+            <input id="input-chapter-number" type="text" maxlength="10" placeholder="e.g. 13"
+              class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+          </div>
+          <div class="col-span-8">
+            <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1">Chapter Title</label>
+            <input id="input-chapter-title" type="text" required placeholder="e.g., Transformers & Attention"
+              class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+          </div>
         </div>
 
         <div>
@@ -236,25 +255,43 @@
           </div>
         </div>
 
+        <!-- Study Type Visual Selection Boxes -->
         <div>
-          <label for="input-chapter-category" class="block text-xs font-semibold text-zinc-300 mb-1">Study Type</label>
-          <select id="input-chapter-category"
-            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500">
-            <option value="New">New Material (Prioritized Earlier)</option>
-            <option value="Revision">Revision (Midterm Review)</option>
-            <option value="Practice">Practice / Past Papers</option>
-          </select>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Study Type</label>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Study Type">
+            <button type="button" id="study-box-New" onclick="selectStudyType('New')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-indigo-500/15 border-indigo-500/60 ring-1 ring-indigo-500/40">
+              <span class="text-xs font-bold text-indigo-300">New Material</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Prioritized Earlier</span>
+            </button>
+            <button type="button" id="study-box-Revision" onclick="selectStudyType('Revision')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700">
+              <span class="text-xs font-bold text-zinc-200">Revision</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Standard Review</span>
+            </button>
+            <button type="button" id="study-box-Practice" onclick="selectStudyType('Practice')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700">
+              <span class="text-xs font-bold text-amber-300">Practice</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Drills &amp; Past Papers</span>
+            </button>
+          </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onclick="closeAddModal()"
-            class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
-            Cancel
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="btn-delete-chapter" onclick="deleteEditingChapter()"
+            class="hidden px-3 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+            Delete
           </button>
-          <button type="submit"
-            class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
-            Auto-Place in Schedule
-          </button>
+          <div class="flex items-center justify-end gap-2 ml-auto">
+            <button type="button" onclick="closeAddModal()"
+              class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+              Cancel
+            </button>
+            <button type="submit" id="btn-chapter-submit"
+              class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
+              Auto-Place in Schedule
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -441,9 +478,9 @@
      * FIREBASE CONFIGURATION & CLOUD SYNC SETUP
      * ============================================================================
      * In Preview mode, __firebase_config is injected automatically.
-     * On your live GitHub Pages site, keep your own apiKey / messagingSenderId / appId below.
+     * On your live GitHub Pages site, GITHUB_FIREBASE_CONFIG is used directly.
      */
-    const FALLBACK_FIREBASE_CONFIG = {
+    const GITHUB_FIREBASE_CONFIG = {
       apiKey: "AIzaSyB9bYeC3jLBeee-Uv2YrD00TmuwgwTZZN8",
       authDomain: "exam-schedular-c186c.firebaseapp.com",
       projectId: "exam-schedular-c186c",
@@ -452,10 +489,10 @@
       appId: "1:574786691702:web:36ef732a09cf09821a3557"
     };
 
-    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'finals-command-center';
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'exam-schedular';
     const LOCAL_STORAGE_KEY = 'finals_command_center_state_v3';
 
-    let firebaseConfig = FALLBACK_FIREBASE_CONFIG;
+    let firebaseConfig = GITHUB_FIREBASE_CONFIG;
     if (typeof __firebase_config !== 'undefined' && __firebase_config) {
       try {
         firebaseConfig = JSON.parse(__firebase_config);
@@ -693,12 +730,13 @@
       return {
         planMode: 'fresh',
         startDate: todayIso,
-        numDays: 9,
+        numDays: 7,
         items: [],
         customSubjects: {},
         skippedSlots: [],
         currentView: 'schedule',
         lastRescheduleInfo: null,
+        lastSelectedCourse: null,
       };
     }
 
@@ -713,1729 +751,829 @@
     let isAddingNewCourse = false;
     let archiveSubTab = 'finished';
     let swapSourceId = null;
+    let editingItemId = null;
+    let selectedStudyCategory = 'New';
+
+    function parseChapterParts(item) {
+      if (item && item.chapterNumber !== undefined && item.chapterNumber !== null) {
+        return {
+          chapterNumber: String(item.chapterNumber).trim(),
+          title: String(item.title || '').trim(),
+        };
+      }
+      const raw = String((item && item.title) || '').trim();
+      const match = raw.match(/^Ch\.?\s*([0-9A-Za-z.\-–]+)\s*[:\-]\s*(.+)$/i);
+      if (match) {
+        return { chapterNumber: match[1].trim(), title: match[2].trim() };
+      }
+      return { chapterNumber: '', title: raw };
+    }
+
+    function formatChapterDisplay(item) {
+      if (!item) return '';
+      const num = item.chapterNumber !== undefined && item.chapterNumber !== null
+        ? String(item.chapterNumber).trim()
+        : '';
+      if (num) {
+        return `Ch. ${num}: ${item.title}`;
+      }
+      return item.title || '';
+    }
 
     // Firebase runtime state
-    let firebaseApp = null;
-    let auth = null;
-    let db = null;
-    let currentUser = null;
-    let unsubscribeDoc = null;
-    let lastCloudError = null;
-    let authMode = 'signin';
-    let isApplyingRemoteUpdate = false;
-
-    function getAllSubjects() {
-      if (state.planMode === 'fresh') {
-        return { ...(state.customSubjects || {}) };
-      }
-      return { ...DEFAULT_SUBJECTS, ...(state.customSubjects || {}) };
-    }
-
-    function getScheduleDays() {
-      if (state.planMode !== 'fresh') {
-        return SAMPLE_SCHEDULE_DAYS;
-      }
-
-      const days = [];
-      const startParts = (state.startDate || new Date().toISOString().slice(0, 10)).split('-').map(Number);
-      const baseDate = new Date(startParts[0], (startParts[1] || 1) - 1, startParts[2] || 1);
-      const totalDays = Math.max(3, Math.min(21, Number(state.numDays) || 9));
-      const allSubjects = Object.values(state.customSubjects || {});
-
-      let slotCursor = 0;
-      for (let d = 0; d < totalDays; d++) {
-        const dt = new Date(baseDate);
-        dt.setDate(baseDate.getDate() + d);
-        const yyyy = dt.getFullYear();
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getDate()).padStart(2, '0');
-        const fullIso = `${yyyy}-${mm}-${dd}`;
-        const iso = `${mm}-${dd}`;
-        const label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-
-        const examSubj = allSubjects.find(s => s.examIso === fullIso);
-        if (examSubj) {
-          days.push({
-            iso,
-            fullIso,
-            label,
-            tag: `${examSubj.short} EXAM DAY`,
-            examSubject: examSubj.id,
-            slots: [
-              { type: 'exam', subject: examSubj.id, label: 'EXAM', time: `${examSubj.name} Final` },
-              { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
-              { type: 'study', index: slotCursor++, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
-            ],
-          });
-        } else {
-          days.push({
-            iso,
-            fullIso,
-            label,
-            tag: `Day ${d + 1}`,
-            slots: [
-              { type: 'study', index: slotCursor++, label: 'Block 1', time: '2:00 – 4:30 PM' },
-              { type: 'study', index: slotCursor++, label: 'Block 2', time: '6:00 – 8:30 PM' },
-              { type: 'study', index: slotCursor++, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
-            ],
-          });
-        }
-      }
-
-      return days;
-    }
-
-    function getAllStudySlotIndices() {
-      const indices = [];
-      getScheduleDays().forEach(day => {
-        day.slots.forEach(slot => {
-          if (slot.type === 'study') indices.push(slot.index);
-        });
-      });
-      return indices;
-    }
-
-    function getSlotMeta(slotIndex) {
-      for (const day of getScheduleDays()) {
-        for (const slot of day.slots) {
-          if (slot.type === 'study' && slot.index === slotIndex) {
-            return { dayLabel: day.label, slotLabel: slot.label, time: slot.time };
-          }
-        }
-      }
-      return { dayLabel: 'Schedule', slotLabel: `Block #${slotIndex + 1}`, time: '' };
-    }
-
-    function pushHistory() {
-      historyStack.push(JSON.stringify(state));
-      if (historyStack.length > 25) historyStack.shift();
-      updateUndoButton();
-    }
-
-    function updateUndoButton() {
-      const btn = document.getElementById('btn-undo');
-      if (btn) btn.disabled = historyStack.length === 0;
-    }
-
-    /**
-     * ============================================================================
-     * AUTHENTICATION & CLOUD PERSISTENCE
-     * ============================================================================
-     */
-    function updateSyncUI(status, label) {
-      const dot = document.getElementById('sync-dot');
-      const text = document.getElementById('sync-label');
-      if (!dot || !text) return;
-
-      const dotColors = {
-        saved: 'bg-emerald-400',
-        syncing: 'bg-amber-400 animate-pulse',
-        error: 'bg-rose-500',
-        offline: 'bg-zinc-500',
-      };
-      dot.className = `w-1.5 h-1.5 rounded-full ${dotColors[status] || dotColors.offline}`;
-      text.textContent = label;
-    }
-
-    function showAuthScreen() {
-      const authScreen = document.getElementById('auth-screen');
-      const appShell = document.getElementById('app-shell');
-      if (authScreen) authScreen.classList.remove('hidden');
-      if (appShell) appShell.classList.add('hidden');
-    }
-
-    function hideAuthScreen() {
-      const authScreen = document.getElementById('auth-screen');
-      const appShell = document.getElementById('app-shell');
-      if (authScreen) authScreen.classList.add('hidden');
-      if (appShell) appShell.classList.remove('hidden');
-    }
-
-    function setAuthMode(mode) {
-      authMode = mode === 'signup' ? 'signup' : 'signin';
-      const signinTab = document.getElementById('auth-tab-signin');
-      const signupTab = document.getElementById('auth-tab-signup');
-      const submitBtn = document.getElementById('btn-auth-submit');
-      const pwdInput = document.getElementById('auth-password');
-
-      const activeCls = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-      const inactiveCls = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-
-      if (signinTab) signinTab.className = authMode === 'signin' ? activeCls : inactiveCls;
-      if (signupTab) signupTab.className = authMode === 'signup' ? activeCls : inactiveCls;
-      if (submitBtn) submitBtn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
-      if (pwdInput) pwdInput.autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
-      showAuthError('');
-    }
-
-    function showAuthError(message) {
-      const box = document.getElementById('auth-error');
-      if (!box) return;
-      if (!message) {
-        box.textContent = '';
-        box.classList.add('hidden');
-      } else {
-        box.textContent = message;
-        box.classList.remove('hidden');
-      }
-    }
-
-    function getUserDocRef(uid) {
-      return doc(db, 'artifacts', APP_ID, 'users', uid, 'scheduler', 'state');
-    }
-
-    function normalizeState(raw) {
-      const base = createFreshEmptyState();
-      if (!raw || typeof raw !== 'object') return base;
-      return {
-        planMode: raw.planMode === 'sample' ? 'sample' : 'fresh',
-        startDate: raw.startDate || base.startDate,
-        numDays: Number(raw.numDays) || 9,
-        items: Array.isArray(raw.items) ? raw.items : [],
-        customSubjects: raw.customSubjects && typeof raw.customSubjects === 'object' ? raw.customSubjects : {},
-        skippedSlots: Array.isArray(raw.skippedSlots) ? raw.skippedSlots : [],
-        currentView: ['schedule', 'checklist', 'archive'].includes(raw.currentView) ? raw.currentView : 'schedule',
-        lastRescheduleInfo: raw.lastRescheduleInfo || null,
-      };
-    }
-
-    async function saveState() {
-      try {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        // Ignore storage quota errors
-      }
-
-      if (!db || !currentUser || isApplyingRemoteUpdate) return;
-
-      const displayTag = currentUser.email
-        ? currentUser.email.split('@')[0]
-        : (currentUser.displayName || 'Synced');
-
-      updateSyncUI('syncing', 'Saving...');
-      try {
-        await setDoc(getUserDocRef(currentUser.uid), {
-          ...state,
-          updatedAt: Date.now(),
-        });
-        lastCloudError = null;
-        updateSyncUI('saved', `Saved · ${displayTag}`);
-      } catch (err) {
-        console.error('Firestore save error:', err);
-        lastCloudError = err.code || err.message || 'Save failed';
-        updateSyncUI('error', 'Save Failed');
-        showToast(`Cloud save failed: ${lastCloudError}`, 'warn');
-      }
-    }
-
-    function subscribeToUserCloudState(user) {
-      if (unsubscribeDoc) {
-        unsubscribeDoc();
-        unsubscribeDoc = null;
-      }
-
-      const displayTag = user.email
-        ? user.email.split('@')[0]
-        : (user.displayName || 'Synced');
-
-      updateSyncUI('syncing', 'Syncing...');
-
-      unsubscribeDoc = onSnapshot(
-        getUserDocRef(user.uid),
-        (snapshot) => {
-          lastCloudError = null;
-          if (snapshot.exists()) {
-            isApplyingRemoteUpdate = true;
-            state = normalizeState(snapshot.data());
-            render();
-            isApplyingRemoteUpdate = false;
-            updateSyncUI('saved', `Saved · ${displayTag}`);
-          } else {
-            // Brand-new account: start with a clean empty schedule
-            state = createFreshEmptyState();
-            render();
-            saveState();
-          }
-        },
-        (err) => {
-          console.error('Firestore snapshot error:', err);
-          lastCloudError = err.code || err.message || 'Sync error';
-          updateSyncUI('error', 'Sync Error');
-        }
-      );
-    }
-
-    async function handleGoogleSignIn() {
-      if (!auth) {
-        showAuthError('Firebase is not configured yet.');
-        return;
-      }
-      showAuthError('');
-      try {
-        const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
-      } catch (err) {
-        console.error('Google sign-in error:', err);
-        showAuthError(err.message || 'Google Sign-In failed.');
-      }
-    }
-
-    async function handleEmailAuthSubmit(event) {
-      event.preventDefault();
-      if (!auth) {
-        showAuthError('Firebase is not configured yet.');
-        return;
-      }
-      const email = document.getElementById('auth-email').value.trim();
-      const password = document.getElementById('auth-password').value;
-      if (!email || !password) return;
-
-      showAuthError('');
-      try {
-        if (authMode === 'signup') {
-          await createUserWithEmailAndPassword(auth, email, password);
-        } else {
-          await signInWithEmailAndPassword(auth, email, password);
-        }
-      } catch (err) {
-        console.error('Email auth error:', err);
-        showAuthError(err.message || 'Authentication failed.');
-      }
-    }
-
-    async function handleSignOut() {
-      if (!auth) return;
-      try {
-        if (unsubscribeDoc) {
-          unsubscribeDoc();
-          unsubscribeDoc = null;
-        }
-        await signOut(auth);
-        closeAccountModal();
-        state = createFreshEmptyState();
-        historyStack = [];
-        render();
-        showAuthScreen();
-        showToast('Signed out.', 'info');
-      } catch (err) {
-        showToast(`Sign out failed: ${err.message}`, 'warn');
-      }
-    }
-
-    async function initCloudSync() {
-      const hasValidConfig =
-        firebaseConfig &&
-        firebaseConfig.apiKey &&
-        !String(firebaseConfig.apiKey).startsWith('PASTE_');
-
-      if (!hasValidConfig) {
-        lastCloudError = 'Missing Firebase apiKey in index.html';
-        updateSyncUI('offline', 'Offline');
-        showAuthError('Paste your Firebase config in index.html to enable Sign-In.');
-        showAuthScreen();
-        return;
-      }
-
-      try {
-        firebaseApp = initializeApp(firebaseConfig);
-        auth = getAuth(firebaseApp);
-        db = getFirestore(firebaseApp);
-
-        onAuthStateChanged(auth, (user) => {
-          currentUser = user;
-          if (user) {
-            hideAuthScreen();
-            subscribeToUserCloudState(user);
-          } else {
-            if (unsubscribeDoc) {
-              unsubscribeDoc();
-              unsubscribeDoc = null;
-            }
-            updateSyncUI('offline', 'Signed Out');
-            showAuthScreen();
-          }
-        });
-
-        // Auto-authenticate inside the preview sandbox when a custom token is provided
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        }
-      } catch (err) {
-        console.error('Firebase init error:', err);
-        lastCloudError = err.code || err.message || 'Init failed';
-        updateSyncUI('error', 'Offline');
-        showAuthError(lastCloudError);
-        showAuthScreen();
-      }
-    }
-
-    /**
-     * ============================================================================
-     * ADAPTIVE RESCHEDULER ENGINE (Global Load-Balanced Water-Filling)
-     * ============================================================================
-     */
-    function getEffectiveWeight(item) {
-      // Floor + per-item overhead prevents cramming 5 small revision chapters into one block
-      return Math.max(0.7, item.weight || 1.0) + 0.25;
-    }
-
-    function computeWaterFillBudgets(validSlots, slotLoads, totalToAdd) {
-      const sortedByLoad = [...validSlots].sort((a, b) => (slotLoads[a] || 0) - (slotLoads[b] || 0));
-      let remaining = totalToAdd;
-      let waterLevel = slotLoads[sortedByLoad[0]] || 0;
-
-      for (let i = 0; i < sortedByLoad.length; i++) {
-        const currentLoad = slotLoads[sortedByLoad[i]] || 0;
-        const nextLoad = i + 1 < sortedByLoad.length ? (slotLoads[sortedByLoad[i + 1]] || 0) : Infinity;
-        const count = i + 1;
-        const needed = (nextLoad - currentLoad) * count;
-
-        if (remaining <= needed) {
-          waterLevel = currentLoad + remaining / count;
-          remaining = 0;
-          break;
-        }
-        remaining -= needed;
-        waterLevel = nextLoad;
-      }
-
-      const budgets = {};
-      validSlots.forEach(s => {
-        budgets[s] = Math.max(0, waterLevel - (slotLoads[s] || 0));
-      });
-      return budgets;
-    }
-
-    function distributeItemsAcrossSlots(items, validSlots, fallbackSlot, slotLoads) {
-      if (items.length === 0) return false;
-      if (validSlots.length === 0) {
-        items.forEach(item => {
-          item.slotIndex = fallbackSlot;
-          slotLoads[fallbackSlot] = (slotLoads[fallbackSlot] || 0) + getEffectiveWeight(item);
-        });
-        return true; // Crunch warning
-      }
-
-      const sorted = [...items].sort((a, b) => a.order - b.order);
-      const totalEffective = sorted.reduce((sum, item) => sum + getEffectiveWeight(item), 0);
-      const budgets = computeWaterFillBudgets(validSlots, slotLoads, totalEffective);
-
-      // Keep slots in chronological order that received budget from water-filling
-      const activeSlots = validSlots.filter(s => (budgets[s] || 0) > 0.001);
-      const targetSlots = activeSlots.length > 0 ? activeSlots : validSlots;
-
-      const cumThresholds = [];
-      let running = 0;
-      targetSlots.forEach(s => {
-        running += budgets[s] || 0;
-        cumThresholds.push(running);
-      });
-
-      let assignedSoFar = 0;
-      let slotCursor = 0;
-
-      sorted.forEach(item => {
-        const eff = getEffectiveWeight(item);
-        const midpoint = assignedSoFar + eff * 0.5;
-
-        while (slotCursor < targetSlots.length - 1 && midpoint > cumThresholds[slotCursor]) {
-          slotCursor++;
-        }
-
-        const chosenSlot = targetSlots[slotCursor];
-        item.slotIndex = chosenSlot;
-        slotLoads[chosenSlot] = (slotLoads[chosenSlot] || 0) + eff;
-        assignedSoFar += eff;
-      });
-
-      return false;
-    }
-
-    function runAdaptiveRescheduler(triggerSlotIndex, includeTriggerSlot = false) {
-      const allStudySlots = getAllStudySlotIndices();
-      const openSlots = allStudySlots.filter(idx => !state.skippedSlots.includes(idx));
-      const candidateSlots = openSlots.filter(idx =>
-        includeTriggerSlot ? idx >= triggerSlotIndex : idx > triggerSlotIndex
-      );
-      const fallbackPool = candidateSlots.length > 0 ? candidateSlots : openSlots;
-      const maxSlotIdx = allStudySlots.length > 0 ? allStudySlots[allStudySlots.length - 1] : 0;
-
-      // Only redistribute unfinished items from the triggered slot or later (or any skipped slot)
-      const itemsToSchedule = state.items.filter(
-        item => !item.done && (item.slotIndex >= triggerSlotIndex || state.skippedSlots.includes(item.slotIndex))
-      );
-
-      if (itemsToSchedule.length === 0) {
-        return { movedCount: 0, crunchSubjects: [] };
-      }
-
-      // Seed current loads from any fixed unfinished items already sitting in candidate slots
-      const toScheduleIds = new Set(itemsToSchedule.map(i => i.id));
-      const slotLoads = {};
-      fallbackPool.forEach(s => {
-        slotLoads[s] = 0;
-      });
-      state.items.forEach(item => {
-        if (!item.done && !toScheduleIds.has(item.id) && slotLoads[item.slotIndex] !== undefined) {
-          slotLoads[item.slotIndex] += getEffectiveWeight(item);
-        }
-      });
-
-      const allSubjects = getAllSubjects();
-      const crunchSubjects = [];
-
-      // Group all subjects with pending items and schedule earliest-exam-first using water-filling
-      const subjectKeys = [...new Set(itemsToSchedule.map(i => i.subject))].sort((a, b) => {
-        const da = allSubjects[a] ? allSubjects[a].deadlineSlot : maxSlotIdx;
-        const db = allSubjects[b] ? allSubjects[b].deadlineSlot : maxSlotIdx;
-        return da - db;
-      });
-
-      subjectKeys.forEach(key => {
-        const subjItems = itemsToSchedule.filter(i => i.subject === key);
-        const subj = allSubjects[key];
-        const deadline = subj ? Math.min(maxSlotIdx, subj.deadlineSlot) : maxSlotIdx;
-        const validSlots = fallbackPool.filter(s => s <= deadline);
-        const crunch = distributeItemsAcrossSlots(
-          subjItems,
-          validSlots,
-          Math.max(0, deadline),
-          slotLoads
-        );
-        if (crunch) {
-          crunchSubjects.push(subj ? subj.short : key);
-        }
-      });
-
-      return { movedCount: itemsToSchedule.length, crunchSubjects };
-    }
-
-    function rebalanceRemainingSchedule() {
-      const openSlots = getAllStudySlotIndices().filter(idx => !state.skippedSlots.includes(idx));
-      if (openSlots.length === 0) {
-        showToast('No open study blocks available to rebalance.', 'warn');
-        return;
-      }
-
-      // Start rebalancing from the earliest open slot that has unfinished work (or the first open slot)
-      const unfinishedSlots = state.items
-        .filter(i => !i.done && openSlots.includes(i.slotIndex))
-        .map(i => i.slotIndex);
-      const startSlot = unfinishedSlots.length > 0 ? Math.min(...unfinishedSlots) : openSlots[0];
-
-      pushHistory();
-      const result = runAdaptiveRescheduler(startSlot, true);
-      if (result.movedCount === 0) {
-        historyStack.pop();
-        updateUndoButton();
-        showToast('No remaining chapters to rebalance.', 'info');
-        return;
-      }
-
-      let msg = `Rebalanced ${result.movedCount} remaining item(s) evenly across your open blocks.`;
-      if (result.crunchSubjects.length > 0) {
-        msg += ` Tight window for: ${result.crunchSubjects.join(', ')}.`;
-      }
-      state.lastRescheduleInfo = msg;
+// ... existing code ... -->
+      const meta = getSlotMeta(bestSlot);
       saveState();
+      closeAddModal();
       render();
-      showToast(msg, result.crunchSubjects.length > 0 ? 'warn' : 'success');
-    }
-
-    /**
-     * ============================================================================
-     * SMART CHAPTER & COURSE PLACEMENT
-     * ============================================================================
-     */
-    function computeDeadlineSlotFromDate(dateStr) {
-      const days = getScheduleDays();
-      const studyIndices = getAllStudySlotIndices();
-      const maxSlot = studyIndices.length > 0 ? studyIndices[studyIndices.length - 1] : 0;
-      if (!dateStr) return maxSlot;
-
-      if (state.planMode === 'fresh') {
-        let lastBefore = 0;
-        for (const day of days) {
-          if (day.fullIso && day.fullIso >= dateStr) break;
-          day.slots.forEach(s => {
-            if (s.type === 'study') lastBefore = s.index;
-          });
-        }
-        return lastBefore;
-      }
-
-      const parts = dateStr.split('-').map(Number);
-      if (parts.length !== 3) return maxSlot;
-      const month = parts[1];
-      const day = parts[2];
-
-      if (month === 12) {
-        if (day <= 23) return 0;
-        if (day === 24) return 2;
-        if (day === 25) return 5;
-        if (day === 26) return 8;
-        if (day === 27) return 11;
-        if (day === 28) return 12;
-        if (day === 29) return 15;
-        if (day === 30) return 16;
-        return 19;
-      }
-      return maxSlot;
-    }
-
-    function formatShortExamDate(dateStr) {
-      if (!dateStr) return 'TBD';
-      const parts = dateStr.split('-').map(Number);
-      if (parts.length !== 3) return dateStr;
-      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-      return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    }
-
-    function findBestSlotForChapter(subjectKey, category) {
-      const allSubjects = getAllSubjects();
-      const subj = allSubjects[subjectKey];
-      const allStudySlots = getAllStudySlotIndices();
-      const maxSlot = allStudySlots.length > 0 ? allStudySlots[allStudySlots.length - 1] : 0;
-      const deadline = subj ? Math.min(maxSlot, subj.deadlineSlot) : maxSlot;
-
-      const openSlots = allStudySlots.filter(
-        idx => idx <= deadline && !state.skippedSlots.includes(idx)
-      );
-
-      if (openSlots.length === 0) {
-        return Math.max(0, Math.min(maxSlot, deadline));
-      }
-
-      let bestSlot = openSlots[0];
-      let bestScore = Infinity;
-
-      openSlots.forEach((slotIdx, pos) => {
-        const itemsInSlot = state.items.filter(i => !i.done && i.slotIndex === slotIdx);
-        const load = itemsInSlot.reduce((sum, i) => sum + i.weight, 0);
-        const sameSubjectCount = itemsInSlot.filter(i => i.subject === subjectKey).length;
-        const otherSubjectCount = itemsInSlot.filter(i => i.subject !== subjectKey).length;
-
-        let score = load * 2.5;
-        if (sameSubjectCount > 0 && otherSubjectCount === 0) score -= 1.2;
-        if (otherSubjectCount > 0) score += 0.8;
-
-        const progressRatio = openSlots.length > 1 ? pos / (openSlots.length - 1) : 0;
-        if (category === 'New') {
-          score += progressRatio * 1.4;
-        } else if (category === 'Practice') {
-          score += (1 - progressRatio) * 1.6;
-        } else {
-          score += Math.abs(progressRatio - 0.6) * 0.8;
-        }
-
-        if (score < bestScore) {
-          bestScore = score;
-          bestSlot = slotIdx;
-        }
-      });
-
-      return bestSlot;
-    }
-
-    /**
-     * ============================================================================
-     * USER INTERACTIONS & MODAL HANDLERS
-     * ============================================================================
-     */
-    function toggleProgressPanel() {
-      isProgressExpanded = !isProgressExpanded;
-      const panel = document.getElementById('progress-panel');
-      const chevron = document.getElementById('progress-chevron');
-      if (panel) panel.classList.toggle('hidden', !isProgressExpanded);
-      if (chevron) chevron.classList.toggle('rotate-180', isProgressExpanded);
-    }
-
-    function switchView(viewName) {
-      state.currentView = viewName;
-      saveState();
-      renderViewTabs();
-    }
-
-    function toggleItem(itemId) {
-      const item = state.items.find(i => i.id === itemId);
-      if (!item) return;
-      pushHistory();
-      const slotItemsBefore = state.items.filter(i => i.slotIndex === item.slotIndex);
-      const wasSlotDone = slotItemsBefore.length > 0 && slotItemsBefore.every(i => i.done);
-
-      item.done = !item.done;
-
-      const isSlotDoneNow = slotItemsBefore.length > 0 && slotItemsBefore.every(i => i.done);
-      saveState();
-      render();
-
-      if (!wasSlotDone && isSlotDoneNow) {
-        showToast('Block completed & moved to Finished!', 'success');
-      } else if (wasSlotDone && !isSlotDoneNow) {
-        showToast('Block moved back to active schedule.', 'info');
-      }
-    }
-
-    function cancelSwap() {
-      if (!swapSourceId) return;
-      swapSourceId = null;
-      render();
-    }
-
-    function startOrCompleteSwap(itemId) {
-      if (!swapSourceId) {
-        swapSourceId = itemId;
-        render();
-        return;
-      }
-
-      if (swapSourceId === itemId) {
-        cancelSwap();
-        return;
-      }
-
-      const idxA = state.items.findIndex(i => i.id === swapSourceId);
-      const idxB = state.items.findIndex(i => i.id === itemId);
-      if (idxA === -1 || idxB === -1) {
-        swapSourceId = null;
-        render();
-        return;
-      }
-
-      pushHistory();
-      const itemA = state.items[idxA];
-      const itemB = state.items[idxB];
-
-      // Swap their assigned study blocks
-      const tempSlot = itemA.slotIndex;
-      itemA.slotIndex = itemB.slotIndex;
-      itemB.slotIndex = tempSlot;
-
-      // If both belong to the same course, also swap their logical order
-      if (itemA.subject === itemB.subject) {
-        const tempOrder = itemA.order;
-        itemA.order = itemB.order;
-        itemB.order = tempOrder;
-      }
-
-      // Swap array positions so same-block swaps visibly reorder too
-      state.items[idxA] = itemB;
-      state.items[idxB] = itemA;
-
-      swapSourceId = null;
-      saveState();
-      render();
-      showToast(`Swapped "${itemA.title}" ↔ "${itemB.title}"`, 'success');
-    }
-
-    function moveSwapItemToSlot(targetSlotIndex) {
-      if (!swapSourceId) return;
-      const item = state.items.find(i => i.id === swapSourceId);
-      if (!item) {
-        swapSourceId = null;
-        render();
-        return;
-      }
-
-      pushHistory();
-      item.slotIndex = targetSlotIndex;
-      const meta = getSlotMeta(targetSlotIndex);
-      swapSourceId = null;
-      saveState();
-      render();
-      showToast(`Moved "${item.title}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
+      showToast(`Added "${formatChapterDisplay(newItem)}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
     }
 
     function toggleEntireSlot(slotIndex) {
-      const slotItems = state.items.filter(i => i.slotIndex === slotIndex);
-      if (slotItems.length === 0) return;
-      pushHistory();
-      const allDone = slotItems.every(i => i.done);
-      slotItems.forEach(i => {
-        i.done = !allDone;
-      });
-      saveState();
-      render();
-      showToast(
-        allDone ? 'Block moved back to active schedule.' : 'Block completed & moved to Finished!',
-        allDone ? 'info' : 'success'
-      );
-    }
-
-    function switchArchiveSubTab(subTab) {
-      archiveSubTab = subTab === 'missed' ? 'missed' : 'finished';
-      renderArchiveView();
-    }
-
-    function handleMissedSlot(slotIndex) {
-      pushHistory();
-      if (!state.skippedSlots.includes(slotIndex)) {
-        state.skippedSlots.push(slotIndex);
-      }
-      const result = runAdaptiveRescheduler(slotIndex);
-      const meta = getSlotMeta(slotIndex);
-      let msg = `Closed ${meta.dayLabel} (${meta.slotLabel}) and rescheduled ${result.movedCount} remaining item(s) before their exams.`;
-      if (result.crunchSubjects.length > 0) {
-        msg += ` Tight window for: ${result.crunchSubjects.join(', ')}.`;
-      }
-      state.lastRescheduleInfo = msg;
-      saveState();
-      render();
-      showToast(msg, result.crunchSubjects.length > 0 ? 'warn' : 'info');
-    }
-
-    function restoreSkippedSlot(slotIndex) {
-      pushHistory();
-      state.skippedSlots = state.skippedSlots.filter(idx => idx !== slotIndex);
-      const result = runAdaptiveRescheduler(slotIndex, true);
-      const meta = getSlotMeta(slotIndex);
-      state.lastRescheduleInfo = result.movedCount > 0
-        ? `Restored ${meta.dayLabel} (${meta.slotLabel}) and rebalanced ${result.movedCount} remaining item(s) across your open blocks.`
-        : null;
-      saveState();
-      render();
-      showToast(
-        result.movedCount > 0
-          ? `Restored ${meta.dayLabel} (${meta.slotLabel}) back into your schedule!`
-          : 'Study block restored.',
-        'success'
-      );
-    }
-
-    function dismissRescheduleBanner() {
-      state.lastRescheduleInfo = null;
-      saveState();
-      renderRescheduleBanner();
-    }
-
-    function undoLastAction() {
-      if (historyStack.length === 0) return;
-      const previous = historyStack.pop();
-      state = JSON.parse(previous);
-      updateUndoButton();
-      saveState();
-      render();
-      showToast('Undid last action.', 'info');
-    }
-
-    function populateCourseDropdown(selectedKey = null) {
-      const select = document.getElementById('input-course-select');
-      if (!select) return;
-      const allSubjects = getAllSubjects();
-      const list = Object.values(allSubjects);
-      if (list.length === 0) {
-        select.innerHTML = `<option value="">No courses yet — create one below</option>`;
-        return;
-      }
-      select.innerHTML = list
-        .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.short)}) — Exam: ${escapeHtml(s.examDate)}</option>`)
-        .join('');
+// ... existing code ... -->
       if (selectedKey && allSubjects[selectedKey]) {
         select.value = selectedKey;
       }
     }
 
-    function openAddModal() {
-      const hasCourses = Object.keys(getAllSubjects()).length > 0;
-      isAddingNewCourse = !hasCourses;
-      document.getElementById('add-chapter-form').reset();
-      populateCourseDropdown();
-
-      const box = document.getElementById('new-course-fields');
-      const select = document.getElementById('input-course-select');
-      const btn = document.getElementById('btn-toggle-new-course');
-      const dateInput = document.getElementById('input-new-course-date');
-      if (dateInput && state.planMode === 'fresh' && state.startDate) {
-        dateInput.value = state.startDate;
-      }
-
-      if (isAddingNewCourse) {
-        box.classList.remove('hidden');
-        select.disabled = true;
-        select.classList.add('opacity-50');
-        btn.textContent = hasCourses ? 'Use Existing Course' : 'Creating First Course';
-      } else {
-        box.classList.add('hidden');
-        select.disabled = false;
-        select.classList.remove('opacity-50');
-        btn.textContent = '+ New Course';
-      }
-
-      document.getElementById('add-modal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('input-chapter-title')?.focus(), 50);
-    }
-
-    function closeAddModal() {
-      document.getElementById('add-modal').classList.add('hidden');
-    }
-
-    function toggleNewCourseFields() {
-      const hasCourses = Object.keys(getAllSubjects()).length > 0;
-      if (!hasCourses) return;
-      isAddingNewCourse = !isAddingNewCourse;
-      const box = document.getElementById('new-course-fields');
-      const select = document.getElementById('input-course-select');
-      const btn = document.getElementById('btn-toggle-new-course');
-
-      if (isAddingNewCourse) {
-        box.classList.remove('hidden');
-        select.disabled = true;
-        select.classList.add('opacity-50');
-        btn.textContent = 'Use Existing Course';
-      } else {
-        box.classList.add('hidden');
-        select.disabled = false;
-        select.classList.remove('opacity-50');
-        btn.textContent = '+ New Course';
-      }
-    }
-
-    function handleAddChapterSubmit(event) {
-      event.preventDefault();
-      const title = document.getElementById('input-chapter-title').value.trim();
-      const category = document.getElementById('input-chapter-category').value;
-      if (!title) return;
-
-      pushHistory();
-      let courseKey = document.getElementById('input-course-select').value;
-
-      if (isAddingNewCourse) {
-        const name = document.getElementById('input-new-course-name').value.trim();
-        const shortRaw = document.getElementById('input-new-course-short').value.trim().toUpperCase();
-        const examIso = document.getElementById('input-new-course-date').value;
-
-        if (!name || !examIso) {
-          showToast('Please enter a course name and its Final Exam Date.', 'warn');
-          historyStack.pop();
-          updateUndoButton();
-          return;
-        }
-
-        const short = shortRaw || name.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'CRS';
-        courseKey = `CUSTOM_${Date.now()}`;
-        const colorIndex = Object.keys(state.customSubjects || {}).length % CUSTOM_COLOR_PALETTE.length;
-
-        state.customSubjects = state.customSubjects || {};
-        state.customSubjects[courseKey] = {
-          id: courseKey,
-          name,
-          short,
-          examIso,
-          examDate: formatShortExamDate(examIso),
-          deadlineSlot: computeDeadlineSlotFromDate(examIso),
-          color: CUSTOM_COLOR_PALETTE[colorIndex],
-        };
-      }
-
-      if (!courseKey) {
-        showToast('Please select or create a course first.', 'warn');
-        historyStack.pop();
-        updateUndoButton();
-        return;
-      }
-
-      const bestSlot = findBestSlotForChapter(courseKey, category);
-      const weight = category === 'New' ? 1.3 : category === 'Practice' ? 1.5 : 0.7;
-      const existingOrder = state.items.filter(i => i.subject === courseKey).length + 1;
-
-      state.items.push({
-        id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        subject: courseKey,
-        title,
-        category,
-        weight,
-        order: existingOrder,
-        slotIndex: bestSlot,
-        done: false,
-      });
-
-      const meta = getSlotMeta(bestSlot);
-      saveState();
-      closeAddModal();
-      render();
-      showToast(`Added "${title}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
-    }
-
     function openResetModal() {
-      const startInput = document.getElementById('input-fresh-start');
-      const daysInput = document.getElementById('input-fresh-days');
-      if (startInput) {
-        startInput.value = state.planMode === 'fresh' ? state.startDate : new Date().toISOString().slice(0, 10);
+// ... existing code ... -->
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen antialiased selection:bg-indigo-500/30">
+
+  <!-- Main App Shell (Hidden until the user signs in) -->
+  <div id="app-shell" class="hidden">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <!-- Brand & Sync Status -->
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+              </svg>
+            </span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Finals Command Center</h1>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">Night-Owl Mode</span>
+            <button type="button" id="sync-status" onclick="openAccountModal()" title="Account & Cloud Sync"
+              class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer">
+              <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+              <span id="sync-label">Connecting...</span>
+            </button>
+          </div>
+          <p class="text-xs text-zinc-400 mt-0.5">
+            Check off chapters as you finish. Tap <span class="text-rose-400 font-medium">Didn't Finish</span> on any block to auto-reschedule.
+          </p>
+        </div>
+
+        <!-- Compact Header Actions -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" id="btn-progress-toggle" onclick="toggleProgressPanel()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 transition">
+            <span id="progress-toggle-label">Progress (0%)</span>
+            <svg id="progress-chevron" class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <button type="button" onclick="openAddModal()"
+            class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition">
+            <span>+ Add</span>
+          </button>
+
+          <button type="button" id="btn-undo" onclick="undoLastAction()" disabled
+            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+            </svg>
+            Undo
+          </button>
+
+          <button type="button" onclick="copyStatusSummary()"
+            class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition">
+            Copy Status
+          </button>
+
+          <button type="button" onclick="openResetModal()"
+            class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
+            Plan / Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Subject Progress Panel (Hidden by Default for Mobile Space) -->
+      <div id="progress-panel" class="hidden mt-3 pt-3 border-t border-zinc-800/80">
+        <div id="progress-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
+    <!-- Adaptive Reschedule Notice Banner -->
+    <div id="reschedule-banner" class="hidden rounded-2xl bg-indigo-950/35 border border-indigo-500/30 p-3.5 flex items-start justify-between gap-3">
+      <div class="text-xs text-indigo-200 leading-relaxed" id="reschedule-banner-text"></div>
+      <button type="button" onclick="dismissRescheduleBanner()" class="text-indigo-300 hover:text-white p-1 rounded-lg transition" aria-label="Dismiss">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Active Chapter Swap Mode Banner -->
+    <div id="swap-banner" class="hidden sticky top-20 z-20 rounded-2xl bg-amber-950/90 backdrop-blur-md border border-amber-500/40 p-3.5 flex items-center justify-between gap-3 shadow-xl">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </span>
+        <div class="text-xs text-amber-100 leading-snug min-w-0" id="swap-banner-text"></div>
+      </div>
+      <button type="button" onclick="cancelSwap()"
+        class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900/90 text-amber-200 border border-amber-500/30 hover:bg-zinc-800 transition shrink-0">
+        Cancel
+      </button>
+    </div>
+
+    <!-- View Switcher Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex flex-wrap p-1 rounded-xl bg-zinc-900 border border-zinc-800 gap-0.5">
+        <button type="button" id="tab-schedule" onclick="switchView('schedule')"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition">
+          Schedule View
+        </button>
+        <button type="button" id="tab-checklist" onclick="switchView('checklist')"
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg transition">
+          All Chapters Checklist
+        </button>
+        <button type="button" id="tab-archive" onclick="switchView('archive')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition">
+          <span>Finished &amp; Missed</span>
+          <span id="archive-total-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">0</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2.5 ml-auto">
+        <span id="overall-summary-text" class="text-xs text-zinc-400">0 of 0 completed (0%)</span>
+        <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Rebalance
+        </button>
+      </div>
+    </div>
+
+    <!-- Schedule View -->
+    <section id="view-schedule" class="space-y-4"></section>
+
+    <!-- All Chapters Checklist View -->
+    <section id="view-checklist" class="hidden space-y-4"></section>
+
+    <!-- Finished & Missed Archive View -->
+    <section id="view-archive" class="hidden space-y-4"></section>
+  </main>
+
+  </div>
+
+  <!-- Add / Edit Chapter Modal -->
+  <div id="add-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAddModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3.5">
+        <h3 id="chapter-modal-title" class="text-base font-bold text-white">Add Chapter</h3>
+        <button type="button" onclick="closeAddModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-chapter-form" onsubmit="handleAddChapterSubmit(event)" class="space-y-3.5">
+        <!-- Chapter Number & Chapter Title -->
+        <div class="grid grid-cols-12 gap-2.5">
+          <div class="col-span-4">
+            <label for="input-chapter-number" class="block text-xs font-semibold text-zinc-300 mb-1">Ch. # <span class="text-zinc-500 font-normal">(opt)</span></label>
+            <input id="input-chapter-number" type="text" maxlength="10" placeholder="e.g. 13"
+              class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+          </div>
+          <div class="col-span-8">
+            <label for="input-chapter-title" class="block text-xs font-semibold text-zinc-300 mb-1">Chapter Title</label>
+            <input id="input-chapter-title" type="text" required placeholder="e.g., Transformers & Attention"
+              class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="input-course-select" class="text-xs font-semibold text-zinc-300">Course</label>
+            <button type="button" id="btn-toggle-new-course" onclick="toggleNewCourseFields()"
+              class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 transition">
+              + New Course
+            </button>
+          </div>
+          <select id="input-course-select"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500">
+          </select>
+        </div>
+
+        <!-- Optional New Course Creator -->
+        <div id="new-course-fields" class="hidden rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3 space-y-2.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">New Course Details</p>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label for="input-new-course-name" class="block text-[11px] text-zinc-400 mb-1">Course Name</label>
+              <input id="input-new-course-name" type="text" placeholder="e.g., Natural Language Processing"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label for="input-new-course-short" class="block text-[11px] text-zinc-400 mb-1">Short Tag</label>
+              <input id="input-new-course-short" type="text" maxlength="6" placeholder="NLP"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 uppercase focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+          <div>
+            <label for="input-new-course-date" class="block text-[11px] text-zinc-400 mb-1">Final Exam Date</label>
+            <input id="input-new-course-date" type="date"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark]" />
+          </div>
+        </div>
+
+        <!-- Study Type Visual Selection Boxes -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Study Type</label>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Study Type">
+            <button type="button" id="study-box-New" onclick="selectStudyType('New')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-indigo-500/15 border-indigo-500/60 ring-1 ring-indigo-500/40">
+              <span class="text-xs font-bold text-indigo-300">New Material</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Prioritized Earlier</span>
+            </button>
+            <button type="button" id="study-box-Revision" onclick="selectStudyType('Revision')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700">
+              <span class="text-xs font-bold text-zinc-200">Revision</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Standard Review</span>
+            </button>
+            <button type="button" id="study-box-Practice" onclick="selectStudyType('Practice')"
+              class="p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 bg-zinc-950 border-zinc-800 hover:border-zinc-700">
+              <span class="text-xs font-bold text-amber-300">Practice</span>
+              <span class="text-[10px] text-zinc-400 leading-tight">Drills &amp; Past Papers</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" id="btn-delete-chapter" onclick="deleteEditingChapter()"
+            class="hidden px-3 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+            Delete
+          </button>
+          <div class="flex items-center justify-end gap-2 ml-auto">
+            <button type="button" onclick="closeAddModal()"
+              class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+              Cancel
+            </button>
+            <button type="submit" id="btn-chapter-submit"
+              class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
+              Auto-Place in Schedule
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Schedule Setup / Start Fresh / Reset Modal -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeResetModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base font-bold text-white">Schedule Setup &amp; Reset</h3>
+        <button type="button" onclick="closeResetModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-400 leading-relaxed">
+        Start a blank schedule with your own courses &amp; dates, or reset to the sample finals plan.
+      </p>
+
+      <!-- Start Fresh Section -->
+      <div class="mt-4 rounded-xl bg-zinc-950/90 border border-emerald-500/30 p-3.5 space-y-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Start Fresh (For Any Student)</span>
+          <p class="text-[11px] text-zinc-400 mt-0.5">Clears sample courses so you can add your own courses and exam dates.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="input-fresh-start" class="block text-[11px] font-medium text-zinc-400 mb-1">Start Date</label>
+            <input id="input-fresh-start" type="date"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500 [color-scheme:dark]" />
+          </div>
+          <div>
+            <label for="input-fresh-days" class="block text-[11px] font-medium text-zinc-400 mb-1">Study Days</label>
+            <input id="input-fresh-days" type="number" min="3" max="21" value="9"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-zinc-900 border border-zinc-800 text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <button type="button" onclick="confirmStartFresh()"
+          class="w-full py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 transition">
+          Start Fresh Empty Schedule
+        </button>
+      </div>
+
+      <!-- Sample Plan Reset -->
+      <div class="flex items-center justify-between gap-2 mt-4 pt-4 border-t border-zinc-800">
+        <button type="button" onclick="confirmReset()"
+          class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+          Reset to Sample Plan
+        </button>
+        <button type="button" onclick="closeResetModal()"
+          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account & Cloud Sync Modal -->
+  <div id="account-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeAccountModal()">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-white">Account &amp; Cloud Sync</h3>
+        <button type="button" onclick="closeAccountModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition" aria-label="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-1.5">
+        <p class="text-[11px] uppercase tracking-wider font-semibold text-zinc-500">Signed In As</p>
+        <p id="account-user-email" class="text-sm font-semibold text-white break-all">Not signed in</p>
+        <p id="account-sync-hint" class="text-[11px] text-zinc-400 pt-1"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 mt-4">
+        <button type="button" id="btn-sign-out" onclick="handleSignOut()"
+          class="hidden px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-600/15 text-rose-300 border border-rose-500/30 hover:bg-rose-600/25 transition">
+          Sign Out
+        </button>
+        <button type="button" id="btn-open-auth" onclick="closeAccountModal(); showAuthScreen();"
+          class="hidden px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 transition">
+          Sign In
+        </button>
+        <button type="button" onclick="closeAccountModal()"
+          class="px-3.5 py-2 text-xs font-medium rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Sign-In / Create Account Overlay (Main Landing Page) -->
+  <div id="auth-screen" class="fixed inset-0 z-50 bg-zinc-950 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl my-auto">
+      <div class="flex items-center gap-2.5 mb-2">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+        </span>
+        <div>
+          <h2 class="text-lg font-bold text-white leading-tight">Finals Command Center</h2>
+          <p class="text-xs text-zinc-400">Adaptive Night-Owl Study Scheduler</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-zinc-400 mt-3 leading-relaxed">
+        Sign in to keep your personal study schedule private and synced across your phone and laptop.
+      </p>
+
+      <!-- Google Sign-In Button -->
+      <button type="button" id="btn-google-signin" onclick="handleGoogleSignIn()"
+        class="mt-4 w-full py-2.5 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-semibold transition flex items-center justify-center gap-2.5 shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+          <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <!-- Divider -->
+      <div class="flex items-center gap-3 my-4">
+        <div class="h-px flex-1 bg-zinc-800"></div>
+        <span class="text-[11px] text-zinc-500">or with email</span>
+        <div class="h-px flex-1 bg-zinc-800"></div>
+      </div>
+
+      <!-- Sign In / Create Account Tabs -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800 mb-3.5">
+        <button type="button" id="auth-tab-signin" onclick="setAuthMode('signin')"
+          class="py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition">
+          Sign In
+        </button>
+        <button type="button" id="auth-tab-signup" onclick="setAuthMode('signup')"
+          class="py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Inline Auth Error -->
+      <div id="auth-error" class="hidden mb-3 rounded-xl bg-rose-950/50 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-300 leading-relaxed"></div>
+
+      <!-- Email / Password Form -->
+      <form onsubmit="handleEmailAuthSubmit(event)" class="space-y-3">
+        <div>
+          <label for="auth-email" class="block text-xs font-semibold text-zinc-300 mb-1">Email</label>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="auth-password" class="block text-xs font-semibold text-zinc-300 mb-1">Password</label>
+          <input id="auth-password" type="password" required minlength="6" autocomplete="current-password" placeholder="At least 6 characters"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-zinc-950 border border-zinc-800 text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" id="btn-auth-submit"
+          class="w-full py-2.5 text-xs font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none max-w-sm ml-auto"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInWithCustomToken,
+      signOut,
+      onAuthStateChanged,
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * ============================================================================
+     * FIREBASE CONFIGURATION & CLOUD SYNC SETUP
+     * ============================================================================
+     * In Preview mode, __firebase_config is injected automatically.
+     * On your live GitHub Pages site, GITHUB_FIREBASE_CONFIG is used directly.
+     */
+    const GITHUB_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB9bYeC3jLBeee-Uv2YrD00TmuwgwTZZN8",
+      authDomain: "exam-schedular-c186c.firebaseapp.com",
+      projectId: "exam-schedular-c186c",
+      storageBucket: "exam-schedular-c186c.firebasestorage.app",
+      messagingSenderId: "574786691702",
+      appId: "1:574786691702:web:36ef732a09cf09821a3557"
+    };
+
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'exam-schedular';
+    const LOCAL_STORAGE_KEY = 'finals_command_center_state_v3';
+
+    let firebaseConfig = GITHUB_FIREBASE_CONFIG;
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      try {
+        firebaseConfig = JSON.parse(__firebase_config);
+      } catch (e) {
+        console.error('Failed to parse injected __firebase_config:', e);
       }
-      if (daysInput) {
-        daysInput.value = state.numDays || 9;
-      }
-      document.getElementById('reset-modal').classList.remove('hidden');
     }
 
-    function closeResetModal() {
-      document.getElementById('reset-modal').classList.add('hidden');
+    /**
+     * ============================================================================
+     * SUBJECT DEFINITIONS, COLORS & SAMPLE SCHEDULE TEMPLATE
+     * ============================================================================
+     */
+    const CUSTOM_COLOR_PALETTE = [
+      {
+        dot: 'bg-sky-400',
+        text: 'text-sky-300',
+        bar: 'bg-sky-500',
+        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      },
+      {
+        dot: 'bg-fuchsia-400',
+        text: 'text-fuchsia-300',
+        bar: 'bg-fuchsia-500',
+        badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+      },
+      {
+        dot: 'bg-teal-400',
+        text: 'text-teal-300',
+        bar: 'bg-teal-500',
+        badge: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      },
+      {
+        dot: 'bg-orange-400',
+        text: 'text-orange-300',
+        bar: 'bg-orange-500',
+        badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      },
+      {
+        dot: 'bg-rose-400',
+        text: 'text-rose-300',
+        bar: 'bg-rose-500',
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      },
+    ];
+
+    const DEFAULT_SUBJECTS = {
+      DL: {
+        id: 'DL',
+        name: 'Deep Learning',
+        short: 'DL',
+        examIso: '2026-12-27',
+        examDate: 'Sun, Dec 27',
+        deadlineSlot: 11,
+        color: {
+          dot: 'bg-indigo-400',
+          text: 'text-indigo-300',
+          bar: 'bg-indigo-500',
+          badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+        },
+      },
+      KRR: {
+        id: 'KRR',
+        name: 'Knowledge Rep. & Reasoning',
+        short: 'KRR',
+        examIso: '2026-12-29',
+        examDate: 'Tue, Dec 29',
+        deadlineSlot: 15,
+        color: {
+          dot: 'bg-emerald-400',
+          text: 'text-emerald-300',
+          bar: 'bg-emerald-500',
+          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        },
+      },
+      PCA: {
+        id: 'PCA',
+        name: 'Parallel Computer Arch.',
+        short: 'PCA',
+        examIso: '2026-12-31',
+        examDate: 'Thu, Dec 31',
+        deadlineSlot: 19,
+        color: {
+          dot: 'bg-amber-400',
+          text: 'text-amber-300',
+          bar: 'bg-amber-500',
+          badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        },
+      },
+    };
+
+    const SAMPLE_SCHEDULE_DAYS = [
+      {
+        iso: '12-23',
+        fullIso: '2026-12-23',
+        label: 'Wed, Dec 23',
+        tag: 'Heavy New Material',
+        slots: [
+          { type: 'study', index: 0, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 1, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 2, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
+        ],
+      },
+      {
+        iso: '12-24',
+        fullIso: '2026-12-24',
+        label: 'Thu, Dec 24',
+        tag: 'New Material Push',
+        slots: [
+          { type: 'study', index: 3, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 4, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 5, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
+        ],
+      },
+      {
+        iso: '12-25',
+        fullIso: '2026-12-25',
+        label: 'Fri, Dec 25',
+        tag: 'DL Focus + KRR/PCA',
+        slots: [
+          { type: 'study', index: 6, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 7, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 8, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
+        ],
+      },
+      {
+        iso: '12-26',
+        fullIso: '2026-12-26',
+        label: 'Sat, Dec 26',
+        tag: 'DL Final Prep',
+        slots: [
+          { type: 'study', index: 9, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 10, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 11, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
+        ],
+      },
+      {
+        iso: '12-27',
+        fullIso: '2026-12-27',
+        label: 'Sun, Dec 27',
+        tag: 'DL EXAM DAY',
+        examSubject: 'DL',
+        slots: [
+          { type: 'exam', subject: 'DL', label: 'EXAM', time: 'Deep Learning Final' },
+          { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+          { type: 'study', index: 12, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
+        ],
+      },
+      {
+        iso: '12-28',
+        fullIso: '2026-12-28',
+        label: 'Mon, Dec 28',
+        tag: 'KRR Final Prep',
+        slots: [
+          { type: 'study', index: 13, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 14, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 15, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
+        ],
+      },
+      {
+        iso: '12-29',
+        fullIso: '2026-12-29',
+        label: 'Tue, Dec 29',
+        tag: 'KRR EXAM DAY',
+        examSubject: 'KRR',
+        slots: [
+          { type: 'exam', subject: 'KRR', label: 'EXAM', time: 'Knowledge Rep. & Reasoning Final' },
+          { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+          { type: 'study', index: 16, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
+        ],
+      },
+      {
+        iso: '12-30',
+        fullIso: '2026-12-30',
+        label: 'Wed, Dec 30',
+        tag: 'PCA Final Prep',
+        slots: [
+          { type: 'study', index: 17, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 18, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 19, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
+        ],
+      },
+      {
+        iso: '12-31',
+        fullIso: '2026-12-31',
+        label: 'Thu, Dec 31',
+        tag: 'PCA EXAM DAY',
+        examSubject: 'PCA',
+        slots: [
+          { type: 'exam', subject: 'PCA', label: 'EXAM', time: 'Parallel Computer Arch. Final' },
+          { type: 'rest', label: 'Finished!', time: 'All Finals Completed' },
+        ],
+      },
+    ];
+
+    function createInitialItems() {
+      return [
+        // Deep Learning
+        { id: 'dl-1', subject: 'DL', title: 'Ch. 7: Regularization & Optimization', category: 'New', weight: 1.3, order: 1, slotIndex: 0, done: false },
+        { id: 'dl-2', subject: 'DL', title: 'Ch. 8: Convolutional Neural Networks (CNNs)', category: 'New', weight: 1.4, order: 2, slotIndex: 1, done: false },
+        { id: 'dl-3', subject: 'DL', title: 'Ch. 9: Sequence Modeling: RNNs & LSTMs', category: 'New', weight: 1.4, order: 3, slotIndex: 3, done: false },
+        { id: 'dl-4', subject: 'DL', title: 'Ch. 10: Autoencoders & Generative Models', category: 'New', weight: 1.3, order: 4, slotIndex: 4, done: false },
+        { id: 'dl-5', subject: 'DL', title: 'Ch. 1–3: Foundations & Backpropagation', category: 'Revision', weight: 0.8, order: 5, slotIndex: 6, done: false },
+        { id: 'dl-6', subject: 'DL', title: 'Ch. 4–6: Loss Functions, Activation & Training', category: 'Revision', weight: 0.8, order: 6, slotIndex: 7, done: false },
+        { id: 'dl-7', subject: 'DL', title: 'Heavy Drills: CNN Dim Calc & Backprop Tracing', category: 'Practice', weight: 1.5, order: 7, slotIndex: 9, done: false },
+        { id: 'dl-8', subject: 'DL', title: 'Past Papers & Weak Spots Recap', category: 'Practice', weight: 1.4, order: 8, slotIndex: 10, done: false },
+        { id: 'dl-9', subject: 'DL', title: 'Final Formula & Concept Light Review', category: 'Practice', weight: 1.0, order: 9, slotIndex: 11, done: false },
+
+        // Knowledge Representation & Reasoning
+        { id: 'krr-1', subject: 'KRR', title: 'Ch. 6: Description Logics (DL)', category: 'New', weight: 1.3, order: 1, slotIndex: 2, done: false },
+        { id: 'krr-2', subject: 'KRR', title: 'Ch. 7: Fuzzy Logic & ANFIS', category: 'New', weight: 1.3, order: 2, slotIndex: 5, done: false },
+        { id: 'krr-3', subject: 'KRR', title: 'Ch. 8: Situation Calculus & Planning', category: 'New', weight: 1.3, order: 3, slotIndex: 8, done: false },
+        { id: 'krr-4', subject: 'KRR', title: 'Ch. 1: Introduction to KRR', category: 'Revision', weight: 0.6, order: 4, slotIndex: 12, done: false },
+        { id: 'krr-5', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.7, order: 5, slotIndex: 12, done: false },
+        { id: 'krr-6', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.8, order: 6, slotIndex: 13, done: false },
+        { id: 'krr-7', subject: 'KRR', title: 'Ch. 4: Consolidation: PL and FOL Review', category: 'Revision', weight: 0.7, order: 7, slotIndex: 13, done: false },
+        { id: 'krr-8', subject: 'KRR', title: 'Ch. 5: Resolution and Unification', category: 'Revision', weight: 0.9, order: 8, slotIndex: 14, done: false },
+        { id: 'krr-9', subject: 'KRR', title: 'Drills: DL Reasoning, Proofs, ANFIS & Sit. Calc.', category: 'Practice', weight: 1.5, order: 9, slotIndex: 14, done: false },
+        { id: 'krr-10', subject: 'KRR', title: 'Past Questions & Weak Spots Recap', category: 'Practice', weight: 1.3, order: 10, slotIndex: 15, done: false },
+
+        // Parallel Computer Architecture
+        { id: 'pca-1', subject: 'PCA', title: 'Ch. 2: Multi-Core Processors', category: 'Revision', weight: 0.7, order: 1, slotIndex: 16, done: false },
+        { id: 'pca-2', subject: 'PCA', title: 'Ch. 3: Introduction to Parallel Computer', category: 'Revision', weight: 0.7, order: 2, slotIndex: 16, done: false },
+        { id: 'pca-3', subject: 'PCA', title: 'Ch. 4: Von Neumann & Flynn\'s Classification', category: 'Revision', weight: 0.7, order: 3, slotIndex: 17, done: false },
+        { id: 'pca-4', subject: 'PCA', title: 'Ch. 5: Parallel Programming: Pthreads', category: 'Revision', weight: 0.9, order: 4, slotIndex: 17, done: false },
+        { id: 'pca-5', subject: 'PCA', title: 'Ch. 6: OpenMP (Part A)', category: 'Revision', weight: 0.9, order: 5, slotIndex: 18, done: false },
+        { id: 'pca-6', subject: 'PCA', title: 'Ch. 7: OpenMP (Part B)', category: 'Revision', weight: 0.9, order: 6, slotIndex: 18, done: false },
+        { id: 'pca-7', subject: 'PCA', title: 'Heavy Drills: OpenMP Tracing, Amdahl\'s Law, CUDA', category: 'Practice', weight: 1.5, order: 7, slotIndex: 19, done: false },
+        { id: 'pca-8', subject: 'PCA', title: 'Final Recap: OpenMP Rules & Formulas', category: 'Practice', weight: 1.1, order: 8, slotIndex: 19, done: false },
+      ];
     }
 
-    function confirmStartFresh() {
-      const startDate = document.getElementById('input-fresh-start').value || new Date().toISOString().slice(0, 10);
-      const numDays = Math.max(3, Math.min(21, Number(document.getElementById('input-fresh-days').value) || 9));
-      pushHistory();
-      state = {
+    function createFreshEmptyState() {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      return {
         planMode: 'fresh',
-        startDate,
-        numDays,
+        startDate: todayIso,
+        numDays: 7,
         items: [],
         customSubjects: {},
         skippedSlots: [],
         currentView: 'schedule',
         lastRescheduleInfo: null,
+        lastSelectedCourse: null,
       };
-      saveState();
-      closeResetModal();
-      render();
-      showToast('Started a fresh schedule! Add your first course & chapter.', 'success');
-      openAddModal();
-    }
-
-    function confirmReset() {
-      pushHistory();
-      state = {
-        planMode: 'sample',
-        startDate: '2026-12-23',
-        numDays: 9,
-        items: createInitialItems(),
-        customSubjects: {},
-        skippedSlots: [],
-        currentView: state.currentView,
-        lastRescheduleInfo: null,
-      };
-      saveState();
-      closeResetModal();
-      render();
-      showToast('Schedule reset to sample night-owl plan.', 'info');
-    }
-
-    function openAccountModal() {
-      const emailEl = document.getElementById('account-user-email');
-      const hintEl = document.getElementById('account-sync-hint');
-      const signOutBtn = document.getElementById('btn-sign-out');
-      const openAuthBtn = document.getElementById('btn-open-auth');
-
-      if (currentUser) {
-        emailEl.textContent = currentUser.email || currentUser.displayName || 'Preview Session User';
-        const isPreviewToken = typeof __initial_auth_token !== 'undefined' && __initial_auth_token;
-        signOutBtn.classList.toggle('hidden', Boolean(isPreviewToken));
-        openAuthBtn.classList.add('hidden');
-        if (lastCloudError) {
-          hintEl.textContent = `Firebase error: ${lastCloudError}. Check Firestore Rules.`;
-          hintEl.className = 'text-[11px] text-rose-400 pt-1';
-        } else {
-          hintEl.textContent = 'Your schedule is privately backed up to your account.';
-          hintEl.className = 'text-[11px] text-emerald-400 pt-1';
-        }
-      } else {
-        emailEl.textContent = 'Not signed in';
-        hintEl.textContent = lastCloudError || 'Sign in to save your progress to the cloud.';
-        hintEl.className = 'text-[11px] text-zinc-400 pt-1';
-        signOutBtn.classList.add('hidden');
-        openAuthBtn.classList.remove('hidden');
-      }
-
-      document.getElementById('account-modal').classList.remove('hidden');
-    }
-
-    function closeAccountModal() {
-      document.getElementById('account-modal').classList.add('hidden');
-    }
-
-    function copyStatusSummary() {
-      const allSubjects = getAllSubjects();
-      const lines = ['Finals Study Status:'];
-      Object.values(allSubjects).forEach(subj => {
-        const list = state.items.filter(i => i.subject === subj.id);
-        const done = list.filter(i => i.done).length;
-        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
-        lines.push(`- ${subj.short} (${subj.examDate}): ${done}/${list.length} (${pct}%)`);
-      });
-      const remaining = state.items.filter(i => !i.done).slice(0, 5);
-      if (remaining.length > 0) {
-        lines.push('Next up:');
-        remaining.forEach(item => {
-          const meta = getSlotMeta(item.slotIndex);
-          lines.push(`  • ${item.title} [${meta.dayLabel} ${meta.slotLabel}]`);
-        });
-      }
-
-      const text = lines.join('\n');
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text)
-          .then(() => showToast('Status copied to clipboard!', 'success'))
-          .catch(() => fallbackCopyText(text));
-      } else {
-        fallbackCopyText(text);
-      }
-    }
-
-    function fallbackCopyText(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('Status copied to clipboard!', 'success');
-      } catch (e) {
-        showToast('Could not copy automatically.', 'warn');
-      }
-      document.body.removeChild(ta);
     }
 
     /**
      * ============================================================================
-     * RENDERING FUNCTIONS
+     * APPLICATION STATE & SCHEDULE HELPERS
      * ============================================================================
      */
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+    let state = createFreshEmptyState();
+    let historyStack = [];
+    let isProgressExpanded = false;
+    let isAddingNewCourse = false;
+    let archiveSubTab = 'finished';
+    let swapSourceId = null;
+    let editingItemId = null;
+    let selectedStudyCategory = 'New';
 
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-
-      const colorMap = {
-        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
-        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
-        info: 'bg-zinc-900/95 border-zinc-700 text-zinc-100',
-      };
-
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colorMap[type] || colorMap.info}`;
-      toast.textContent = message;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(8px)';
-        setTimeout(() => toast.remove(), 300);
-      }, 3600);
-    }
-
-    function renderProgressCards() {
-      const allSubjects = getAllSubjects();
-      const list = Object.values(allSubjects);
-      const totalItems = state.items.length;
-      const doneItems = state.items.filter(i => i.done).length;
-      const overallPct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
-
-      const toggleLabel = document.getElementById('progress-toggle-label');
-      if (toggleLabel) toggleLabel.textContent = `Progress (${overallPct}%)`;
-
-      const summaryText = document.getElementById('overall-summary-text');
-      if (summaryText) summaryText.textContent = `${doneItems} of ${totalItems} completed (${overallPct}%)`;
-
-      renderArchiveButtonCounts();
-
-      const container = document.getElementById('progress-cards');
-      if (!container) return;
-
-      if (list.length === 0) {
-        container.innerHTML = `<div class="col-span-full text-xs text-zinc-400 py-2">No courses added yet. Tap <strong>+ Add</strong> to create your first course.</div>`;
-        return;
+    function parseChapterParts(item) {
+      if (item && item.chapterNumber !== undefined && item.chapterNumber !== null) {
+        return {
+          chapterNumber: String(item.chapterNumber).trim(),
+          title: String(item.title || '').trim(),
+        };
       }
-
-      container.innerHTML = list.map(subj => {
-        const items = state.items.filter(i => i.subject === subj.id);
-        const done = items.filter(i => i.done).length;
-        const pct = items.length > 0 ? Math.round((done / items.length) * 100) : 0;
-        return `
-          <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full shrink-0 ${subj.color.dot}"></span>
-                <span class="text-xs font-bold text-white truncate">${escapeHtml(subj.short)}</span>
-                <span class="text-[11px] text-zinc-400 truncate">· ${escapeHtml(subj.examDate)}</span>
-              </div>
-              <span class="text-xs font-semibold ${subj.color.text} shrink-0">${pct}% <span class="text-zinc-500 font-normal">(${done}/${items.length})</span></span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-              <div class="h-full rounded-full ${subj.color.bar} transition-all duration-300" style="width: ${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderRescheduleBanner() {
-      const banner = document.getElementById('reschedule-banner');
-      const text = document.getElementById('reschedule-banner-text');
-      if (!banner || !text) return;
-
-      if (state.lastRescheduleInfo) {
-        text.textContent = state.lastRescheduleInfo;
-        banner.classList.remove('hidden');
-      } else {
-        banner.classList.add('hidden');
+      const raw = String((item && item.title) || '').trim();
+      const match = raw.match(/^Ch\.?\s*([0-9A-Za-z.\-–]+)\s*[:\-]\s*(.+)$/i);
+      if (match) {
+        return { chapterNumber: match[1].trim(), title: match[2].trim() };
       }
+      return { chapterNumber: '', title: raw };
     }
 
-    function renderSwapBanner() {
-      const banner = document.getElementById('swap-banner');
-      const text = document.getElementById('swap-banner-text');
-      if (!banner || !text) return;
-
-      if (!swapSourceId) {
-        banner.classList.add('hidden');
-        return;
+    function formatChapterDisplay(item) {
+      if (!item) return '';
+      const num = item.chapterNumber !== undefined && item.chapterNumber !== null
+        ? String(item.chapterNumber).trim()
+        : '';
+      if (num) {
+        return `Ch. ${num}: ${item.title}`;
       }
-
-      const item = state.items.find(i => i.id === swapSourceId);
-      if (!item) {
-        swapSourceId = null;
-        banner.classList.add('hidden');
-        return;
-      }
-
-      const meta = getSlotMeta(item.slotIndex);
-      text.innerHTML = `<span class="font-bold text-amber-300">Swapping:</span> ${escapeHtml(item.title)} <span class="text-amber-300/75">(${escapeHtml(meta.dayLabel)} · ${escapeHtml(meta.slotLabel)})</span> — tap <span class="font-semibold text-white">Swap Here</span> on any other chapter.`;
-      banner.classList.remove('hidden');
+      return item.title || '';
     }
 
-    function renderViewTabs() {
-      const scheduleTab = document.getElementById('tab-schedule');
-      const checklistTab = document.getElementById('tab-checklist');
-      const archiveTab = document.getElementById('tab-archive');
-      const scheduleView = document.getElementById('view-schedule');
-      const checklistView = document.getElementById('view-checklist');
-      const archiveView = document.getElementById('view-archive');
-
-      const activeView = ['schedule', 'checklist', 'archive'].includes(state.currentView)
-        ? state.currentView
-        : 'schedule';
-
-      const activeClass = 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-      const inactiveClass = 'px-3 py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-
-      scheduleTab.className = activeView === 'schedule' ? activeClass : inactiveClass;
-      checklistTab.className = activeView === 'checklist' ? activeClass : inactiveClass;
-      archiveTab.className = `inline-flex items-center gap-1.5 ${activeView === 'archive' ? activeClass : inactiveClass}`;
-
-      scheduleView.classList.toggle('hidden', activeView !== 'schedule');
-      checklistView.classList.toggle('hidden', activeView !== 'checklist');
-      archiveView.classList.toggle('hidden', activeView !== 'archive');
-    }
-
-    function renderCategoryBadge(category) {
-      if (category === 'New') {
-        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">New</span>`;
-      }
-      if (category === 'Practice') {
-        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/25">Practice</span>`;
-      }
-      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/70">Revision</span>`;
-    }
-
-    function getFinishedSlots() {
-      const result = [];
-      getScheduleDays().forEach(day => {
-        day.slots.forEach(slot => {
-          if (slot.type !== 'study') return;
-          if (state.skippedSlots.includes(slot.index)) return;
-          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
-          if (slotItems.length > 0 && slotItems.every(i => i.done)) {
-            result.push({ day, slot, items: slotItems });
-          }
-        });
-      });
-      return result;
-    }
-
-    function getMissedSlots() {
-      const result = [];
-      getScheduleDays().forEach(day => {
-        day.slots.forEach(slot => {
-          if (slot.type !== 'study') return;
-          if (state.skippedSlots.includes(slot.index)) {
-            result.push({ day, slot });
-          }
-        });
-      });
-      return result;
-    }
-
-    function renderArchiveButtonCounts() {
-      const finishedCount = getFinishedSlots().length;
-      const missedCount = getMissedSlots().length;
-      const totalBadge = document.getElementById('archive-total-count');
-      if (totalBadge) totalBadge.textContent = String(finishedCount + missedCount);
-    }
-
-    function renderArchiveView() {
-      const container = document.getElementById('view-archive');
-      if (!container) return;
-
-      const allSubjects = getAllSubjects();
-      const finished = getFinishedSlots();
-      const missed = getMissedSlots();
-
-      const subTabsHtml = `
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="switchArchiveSubTab('finished')"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition ${
-              archiveSubTab === 'finished'
-                ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/40'
-                : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-            }">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span>Finished (${finished.length})</span>
-          </button>
-          <button type="button" onclick="switchArchiveSubTab('missed')"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition ${
-              archiveSubTab === 'missed'
-                ? 'bg-rose-950/40 text-rose-300 border-rose-500/40'
-                : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-zinc-200'
-            }">
-            <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-            <span>Missed (${missed.length})</span>
-          </button>
-        </div>
-      `;
-
-      let contentHtml = '';
-
-      if (archiveSubTab === 'finished') {
-        if (finished.length === 0) {
-          contentHtml = `
-            <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
-              <p class="text-xs text-zinc-400">No finished blocks yet. Completed blocks will automatically move here.</p>
-            </div>
-          `;
-        } else {
-          contentHtml = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + finished.map(({ day, slot, items }) => {
-            const subjectTags = [...new Set(items.map(i => i.subject))]
-              .map(key => {
-                const s = allSubjects[key];
-                if (!s) return '';
-                return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>`;
-              })
-              .join(' ');
-
-            return `
-              <div class="rounded-2xl bg-emerald-950/15 border border-emerald-500/30 p-4 flex flex-col justify-between">
-                <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 class="text-xs font-bold text-white">${escapeHtml(day.label)} · ${escapeHtml(slot.label)}</h4>
-                      <p class="text-[11px] text-zinc-400">${escapeHtml(slot.time)}</p>
-                    </div>
-                    <div class="flex flex-wrap gap-1 justify-end">${subjectTags}</div>
-                  </div>
-                  <ul class="space-y-1.5 mt-3">
-                    ${items.map(item => `
-                      <li class="flex items-start gap-2">
-                        <input type="checkbox" checked onchange="toggleItem('${item.id}')"
-                          class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-emerald-500 focus:ring-emerald-500/40 cursor-pointer shrink-0" />
-                        <span class="text-xs text-zinc-400 line-through cursor-pointer" onclick="toggleItem('${item.id}')">${escapeHtml(item.title)}</span>
-                      </li>
-                    `).join('')}
-                  </ul>
-                </div>
-                <div class="mt-3.5 pt-2.5 border-t border-zinc-800/80 flex justify-end">
-                  <button type="button" onclick="toggleEntireSlot(${slot.index})"
-                    class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
-                    Move Back to Schedule
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('') + `</div>`;
-        }
-      } else {
-        if (missed.length === 0) {
-          contentHtml = `
-            <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
-              <p class="text-xs text-zinc-400">No missed or skipped blocks. Blocks you mark as <span class="text-rose-400 font-medium">Didn't Finish</span> will appear here.</p>
-            </div>
-          `;
-        } else {
-          contentHtml = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">` + missed.map(({ day, slot }) => `
-            <div class="rounded-2xl bg-zinc-900/60 border border-dashed border-rose-500/35 p-4 flex items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <h4 class="text-xs font-bold text-zinc-300 line-through">${escapeHtml(day.label)} · ${escapeHtml(slot.label)}</h4>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-950/60 text-rose-300 border border-rose-500/30">Missed</span>
-                </div>
-                <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
-              </div>
-              <button type="button" onclick="restoreSkippedSlot(${slot.index})"
-                class="px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition shrink-0">
-                Restore Block
-              </button>
-            </div>
-          `).join('') + `</div>`;
-        }
-      }
-
-      container.innerHTML = subTabsHtml + contentHtml;
-    }
-
-    function renderScheduleView() {
-      const allSubjects = getAllSubjects();
-      const container = document.getElementById('view-schedule');
-      const days = getScheduleDays();
-
-      // Locate the closest undone study block so it always sits right at the top
-      let earliestUndoneSlotIndex = Infinity;
-      let earliestUndoneDayIndex = Infinity;
-
-      days.forEach((day, dIdx) => {
-        day.slots.forEach(slot => {
-          if (slot.type !== 'study') return;
-          if (state.skippedSlots.includes(slot.index)) return;
-          const hasUndone = state.items.some(i => i.slotIndex === slot.index && !i.done);
-          if (hasUndone && slot.index < earliestUndoneSlotIndex) {
-            earliestUndoneSlotIndex = slot.index;
-            earliestUndoneDayIndex = dIdx;
-          }
-        });
-      });
-
-      const emptyBanner =
-        state.planMode === 'fresh' && state.items.length === 0
-          ? `
-            <div class="rounded-2xl bg-emerald-950/20 border border-emerald-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 class="text-sm sm:text-base font-bold text-emerald-300">Your fresh schedule is ready!</h2>
-                <p class="text-xs text-zinc-400 mt-1">Add your first course, its final exam date, and chapters—we'll automatically place them in the best study blocks.</p>
-              </div>
-              <button type="button" onclick="openAddModal()"
-                class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition shrink-0">
-                + Add First Chapter
-              </button>
-            </div>
-          `
-          : '';
-
-      const allDoneBanner =
-        state.items.length > 0 && earliestUndoneSlotIndex === Infinity
-          ? `
-            <div class="rounded-2xl bg-emerald-950/25 border border-emerald-500/35 p-6 text-center space-y-3">
-              <h2 class="text-base font-bold text-emerald-300">All study blocks completed!</h2>
-              <p class="text-xs text-zinc-400">Every active chapter is checked off. You can review completed blocks anytime in the Finished &amp; Missed tab.</p>
-              <button type="button" onclick="switchView('archive')"
-                class="px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition">
-                View Finished Blocks
-              </button>
-            </div>
-          `
-          : '';
-
-      const visibleDaysHtml = days.map((day, dIdx) => {
-        // Hide past days that sit strictly before the closest undone block
-        if (earliestUndoneDayIndex !== Infinity && dIdx < earliestUndoneDayIndex) {
-          return '';
-        }
-
-        const isExamDay = Boolean(day.examSubject && allSubjects[day.examSubject]);
-        const dayHeaderAccent = isExamDay
-          ? allSubjects[day.examSubject].color.badge
-          : 'bg-zinc-800/80 text-zinc-300 border-zinc-700/80';
-
-        const customExamsToday = Object.values(state.customSubjects || {}).filter(
-          s => s.id !== day.examSubject && s.examIso && (day.fullIso ? s.examIso === day.fullIso : s.examIso.endsWith(day.iso))
-        );
-
-        const visibleSlots = day.slots.filter(slot => {
-          if (slot.type !== 'study') {
-            return earliestUndoneSlotIndex !== Infinity || state.items.length === 0;
-          }
-          if (state.skippedSlots.includes(slot.index)) return false;
-          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
-          const isFinished = slotItems.length > 0 && slotItems.every(i => i.done);
-          if (isFinished) return false;
-          // Hide empty buffer slots before the closest undone block so the undone block is first
-          if (slotItems.length === 0 && earliestUndoneSlotIndex !== Infinity && slot.index < earliestUndoneSlotIndex) {
-            return false;
-          }
-          return true;
-        });
-
-        if (visibleSlots.length === 0) {
-          return '';
-        }
-
-        const slotsHtml = visibleSlots.map(slot => {
-          if (slot.type === 'exam') {
-            const subj = allSubjects[slot.subject];
-            const badge = subj ? subj.color.badge : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
-            return `
-              <div class="rounded-xl border p-3.5 ${badge}">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold uppercase tracking-wider">${escapeHtml(slot.label)}</span>
-                  <span class="text-[11px] font-semibold">Good Luck!</span>
-                </div>
-                <p class="text-sm font-bold text-white mt-1">${escapeHtml(slot.time)}</p>
-              </div>
-            `;
-          }
-
-          if (slot.type === 'rest') {
-            return `
-              <div class="rounded-xl bg-zinc-900/50 border border-zinc-800/70 p-3.5 flex flex-col justify-center">
-                <span class="text-xs font-semibold text-zinc-400">${escapeHtml(slot.label)}</span>
-                <p class="text-xs text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
-              </div>
-            `;
-          }
-
-          const slotItems = state.items.filter(i => i.slotIndex === slot.index);
-          const hasUnfinished = slotItems.some(i => !i.done);
-          const isUpNext = slot.index === earliestUndoneSlotIndex;
-
-          const subjectTags = [...new Set(slotItems.map(i => i.subject))]
-            .map(key => {
-              const s = allSubjects[key];
-              if (!s) return '';
-              return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>`;
-            })
-            .join(' ');
-
-          const itemsHtml =
-            slotItems.length === 0
-              ? `<div class="py-2 flex items-center justify-between gap-2">
-                  <p class="text-xs text-zinc-500 italic">Open buffer block (no chapters assigned)</p>
-                  ${swapSourceId ? `
-                    <button type="button" onclick="moveSwapItemToSlot(${slot.index})"
-                      class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition shrink-0">
-                      Move Here
-                    </button>
-                  ` : ''}
-                </div>`
-              : `<ul class="space-y-2 mt-2.5">
-                  ${slotItems.map(item => {
-                    const subj = allSubjects[item.subject];
-                    const isSwapSource = swapSourceId === item.id;
-                    const isSwapTarget = Boolean(swapSourceId && !isSwapSource);
-                    return `
-                      <li class="flex items-start gap-2 group rounded-lg transition ${isSwapSource ? 'bg-amber-500/15 ring-1 ring-amber-500/50 p-1.5 -mx-1.5' : ''}">
-                        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${item.id}')"
-                          class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0" />
-                        <div class="min-w-0 flex-1 cursor-pointer" onclick="${isSwapTarget ? `startOrCompleteSwap('${item.id}')` : `toggleItem('${item.id}')`}">
-                          <p class="text-xs leading-snug ${item.done ? 'line-through text-zinc-500' : 'text-zinc-200 group-hover:text-white'}">
-                            ${escapeHtml(item.title)}
-                          </p>
-                          <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                            ${renderCategoryBadge(item.category)}
-                            ${subj ? `<span class="text-[10px] font-medium ${subj.color.text}">${escapeHtml(subj.short)}</span>` : ''}
-                          </div>
-                        </div>
-                        <button type="button" onclick="startOrCompleteSwap('${item.id}')" title="${isSwapSource ? 'Cancel swap' : isSwapTarget ? 'Swap with selected chapter' : 'Swap this chapter with another'}"
-                          class="shrink-0 mt-0.5 rounded-lg transition ${
-                            isSwapSource
-                              ? 'px-2 py-1 text-[10px] font-bold bg-amber-500 text-zinc-950'
-                              : isSwapTarget
-                                ? 'px-2 py-1 text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                                : 'p-1 text-zinc-500 hover:text-indigo-300 hover:bg-zinc-800'
-                          }">
-                          ${isSwapSource
-                            ? 'Selected'
-                            : isSwapTarget
-                              ? 'Swap Here'
-                              : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>`
-                          }
-                        </button>
-                      </li>
-                    `;
-                  }).join('')}
-                </ul>`;
-
-          return `
-            <div class="rounded-xl bg-zinc-900/90 border ${isUpNext ? 'border-indigo-500/60 ring-1 ring-indigo-500/25' : 'border-zinc-800'} p-3.5 flex flex-col justify-between">
-              <div>
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h3 class="text-xs font-bold text-white">${escapeHtml(slot.label)}</h3>
-                      ${isUpNext ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Up Next</span>` : ''}
-                    </div>
-                    <p class="text-[11px] text-zinc-400">${escapeHtml(slot.time)}</p>
-                  </div>
-                  <div class="flex flex-wrap gap-1 justify-end">${subjectTags}</div>
-                </div>
-                ${itemsHtml}
-              </div>
-
-              ${slotItems.length > 0 ? `
-                <div class="flex items-center justify-between gap-2 mt-3.5 pt-2.5 border-t border-zinc-800/80">
-                  <button type="button" onclick="toggleEntireSlot(${slot.index})"
-                    class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition">
-                    Mark Block Done
-                  </button>
-                  ${hasUnfinished ? `
-                    <button type="button" onclick="handleMissedSlot(${slot.index})"
-                      class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 transition">
-                      Didn't Finish
-                    </button>
-                  ` : ''}
-                </div>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
-
-        const extraExamBadges = customExamsToday
-          .map(s => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">EXAM: ${escapeHtml(s.short)}</span>`)
-          .join(' ');
-
-        return `
-          <div class="rounded-2xl bg-zinc-900/40 border border-zinc-800/80 p-3.5 sm:p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div class="flex items-center gap-2">
-                <h2 class="text-sm sm:text-base font-bold text-white">${escapeHtml(day.label)}</h2>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${dayHeaderAccent}">${escapeHtml(day.tag)}</span>
-                ${extraExamBadges}
-              </div>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              ${slotsHtml}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      container.innerHTML = emptyBanner + allDoneBanner + visibleDaysHtml;
-    }
-
-    function renderChecklistView() {
-      const allSubjects = getAllSubjects();
-      const container = document.getElementById('view-checklist');
-      const subjectsList = Object.values(allSubjects);
-
-      if (subjectsList.length === 0) {
-        container.innerHTML = `
-          <div class="rounded-2xl bg-zinc-900/50 border border-zinc-800 p-6 text-center">
-            <p class="text-xs text-zinc-400">No courses yet. Tap <strong>+ Add</strong> to add a course and chapter.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = subjectsList.map(subj => {
-        const items = state.items
-          .filter(i => i.subject === subj.id)
-          .sort((a, b) => a.order - b.order);
-        const doneCount = items.filter(i => i.done).length;
-
-        return `
-          <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-800">
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full ${subj.color.dot}"></span>
-                <h2 class="text-sm font-bold text-white">${escapeHtml(subj.name)}</h2>
-                <span class="text-[11px] px-2 py-0.5 rounded-full border ${subj.color.badge}">Exam: ${escapeHtml(subj.examDate)}</span>
-              </div>
-              <span class="text-xs font-semibold ${subj.color.text}">${doneCount}/${items.length} Done</span>
-            </div>
-
-            <div class="divide-y divide-zinc-800/60">
-              ${items.map(item => {
-                const meta = getSlotMeta(item.slotIndex);
-                const isSwapSource = swapSourceId === item.id;
-                const isSwapTarget = Boolean(swapSourceId && !isSwapSource);
-                return `
-                  <div class="py-2.5 flex items-center justify-between gap-3 rounded-lg transition ${isSwapSource ? 'bg-amber-500/15 ring-1 ring-amber-500/50 px-2 -mx-2' : ''}">
-                    <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
-                      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItem('${item.id}')"
-                        class="mt-0.5 w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-500 focus:ring-indigo-500/40 shrink-0" />
-                      <div class="min-w-0">
-                        <p class="text-xs font-medium ${item.done ? 'line-through text-zinc-500' : 'text-zinc-200'}">${escapeHtml(item.title)}</p>
-                        <div class="flex items-center gap-1.5 mt-1">
-                          ${renderCategoryBadge(item.category)}
-                        </div>
-                      </div>
-                    </label>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <span class="text-[11px] text-zinc-500">${escapeHtml(meta.dayLabel)} · ${escapeHtml(meta.slotLabel)}</span>
-                      <button type="button" onclick="startOrCompleteSwap('${item.id}')" title="${isSwapSource ? 'Cancel swap' : isSwapTarget ? 'Swap with selected chapter' : 'Swap this chapter with another'}"
-                        class="rounded-lg transition ${
-                          isSwapSource
-                            ? 'px-2 py-1 text-[10px] font-bold bg-amber-500 text-zinc-950'
-                            : isSwapTarget
-                              ? 'px-2 py-1 text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30'
-                              : 'p-1.5 text-zinc-500 hover:text-indigo-300 hover:bg-zinc-800'
-                        }">
-                        ${isSwapSource
-                          ? 'Selected'
-                          : isSwapTarget
-                            ? 'Swap Here'
-                            : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>`
-                        }
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function render() {
-      renderProgressCards();
-      renderRescheduleBanner();
-      renderSwapBanner();
-      renderViewTabs();
-      renderScheduleView();
-      renderChecklistView();
-      renderArchiveView();
-      updateUndoButton();
-    }
-
-    // Expose interactive handlers to window for inline HTML attributes
-    window.toggleProgressPanel = toggleProgressPanel;
-    window.switchView = switchView;
-    window.switchArchiveSubTab = switchArchiveSubTab;
-    window.toggleItem = toggleItem;
-    window.startOrCompleteSwap = startOrCompleteSwap;
-    window.moveSwapItemToSlot = moveSwapItemToSlot;
-    window.cancelSwap = cancelSwap;
-    window.toggleEntireSlot = toggleEntireSlot;
-    window.handleMissedSlot = handleMissedSlot;
-    window.restoreSkippedSlot = restoreSkippedSlot;
-    window.rebalanceRemainingSchedule = rebalanceRemainingSchedule;
-    window.dismissRescheduleBanner = dismissRescheduleBanner;
-    window.undoLastAction = undoLastAction;
-    window.copyStatusSummary = copyStatusSummary;
-    window.openAddModal = openAddModal;
-    window.closeAddModal = closeAddModal;
-    window.toggleNewCourseFields = toggleNewCourseFields;
-    window.handleAddChapterSubmit = handleAddChapterSubmit;
-    window.openResetModal = openResetModal;
-    window.closeResetModal = closeResetModal;
-    window.confirmStartFresh = confirmStartFresh;
-    window.confirmReset = confirmReset;
-    window.openAccountModal = openAccountModal;
-    window.closeAccountModal = closeAccountModal;
-    window.showAuthScreen = showAuthScreen;
-    window.setAuthMode = setAuthMode;
-    window.handleGoogleSignIn = handleGoogleSignIn;
-    window.handleEmailAuthSubmit = handleEmailAuthSubmit;
-    window.handleSignOut = handleSignOut;
-
-    window.addEventListener('DOMContentLoaded', () => {
+    // Firebase runtime state
+// ... existing code ... -->
+      const meta = getSlotMeta(bestSlot);
+      saveState();
+      closeAddModal();
       render();
-      initCloudSync();
-    });
+      showToast(`Added "${formatChapterDisplay(newItem)}" to ${meta.dayLabel} (${meta.slotLabel}).`, 'success');
+    }
 
-    window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && swapSourceId) {
-        cancelSwap();
+    function toggleEntireSlot(slotIndex) {
+// ... existing code ... -->
+      if (selectedKey && allSubjects[selectedKey]) {
+        select.value = selectedKey;
       }
-    });
-  </script>
-</body>
-</html>
+    }
+
+    function openResetModal() {
+// ... existing code ... -->
