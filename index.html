@@ -142,7 +142,16 @@
           <span id="archive-total-count" class="text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-300">0</span>
         </button>
       </div>
-      <span id="overall-summary-text" class="text-xs text-zinc-400 hidden sm:inline"></span>
+      <div class="flex items-center gap-2">
+        <span id="overall-summary-text" class="text-xs text-zinc-400 hidden sm:inline"></span>
+        <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly rebalance all remaining chapters across open blocks"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Rebalance</span>
+        </button>
+      </div>
     </div>
 
     <!-- Schedule View -->
@@ -413,48 +422,82 @@
 
     /**
      * ============================================================================
-     * FIREBASE CLOUD CONFIGURATION (Multi-User Private Storage)
+     * FIREBASE CONFIGURATION & CLOUD SYNC SETUP
      * ============================================================================
+     * In Preview mode, __firebase_config is injected automatically.
+     * On your live GitHub Pages site, keep your own apiKey / messagingSenderId / appId below.
      */
-    const GITHUB_FIREBASE_CONFIG = {
+    const FALLBACK_FIREBASE_CONFIG = {
       apiKey: "AIzaSyB9bYeC3jLBeee-Uv2YrD00TmuwgwTZZN8",
       authDomain: "exam-schedular-c186c.firebaseapp.com",
       projectId: "exam-schedular-c186c",
       storageBucket: "exam-schedular-c186c.firebasestorage.app",
       messagingSenderId: "574786691702",
-      appId: "1:574786691702:web:36ef732a09cf09821a3557",
+      appId: "1:574786691702:web:36ef732a09cf09821a3557"
     };
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'finals-study-scheduler';
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'finals-command-center';
+    const LOCAL_STORAGE_KEY = 'finals_command_center_state_v3';
 
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let unsubscribeSnapshot = null;
-    let lastCloudError = '';
-    let hasPendingCloudWrite = false;
-    let authMode = 'signin';
-    let isProgressExpanded = false;
-    let isAddingNewCourse = false;
-    let archiveSubTab = 'finished'; // 'finished' | 'missed'
+    let firebaseConfig = FALLBACK_FIREBASE_CONFIG;
+    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+      try {
+        firebaseConfig = JSON.parse(__firebase_config);
+      } catch (e) {
+        console.error('Failed to parse injected __firebase_config:', e);
+      }
+    }
 
     /**
      * ============================================================================
-     * SUBJECT DEFINITIONS & COLOR PALETTES
+     * SUBJECT DEFINITIONS, COLORS & SAMPLE SCHEDULE TEMPLATE
      * ============================================================================
      */
-    const SUBJECTS = {
+    const CUSTOM_COLOR_PALETTE = [
+      {
+        dot: 'bg-sky-400',
+        text: 'text-sky-300',
+        bar: 'bg-sky-500',
+        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      },
+      {
+        dot: 'bg-fuchsia-400',
+        text: 'text-fuchsia-300',
+        bar: 'bg-fuchsia-500',
+        badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+      },
+      {
+        dot: 'bg-teal-400',
+        text: 'text-teal-300',
+        bar: 'bg-teal-500',
+        badge: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      },
+      {
+        dot: 'bg-orange-400',
+        text: 'text-orange-300',
+        bar: 'bg-orange-500',
+        badge: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      },
+      {
+        dot: 'bg-rose-400',
+        text: 'text-rose-300',
+        bar: 'bg-rose-500',
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      },
+    ];
+
+    const DEFAULT_SUBJECTS = {
       DL: {
         id: 'DL',
         name: 'Deep Learning',
         short: 'DL',
-        examDate: 'Sun, Dec 27',
         examIso: '2026-12-27',
+        examDate: 'Sun, Dec 27',
         deadlineSlot: 11,
         color: {
           dot: 'bg-indigo-400',
+          text: 'text-indigo-300',
           bar: 'bg-indigo-500',
-          text: 'text-indigo-400',
           badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
         },
       },
@@ -462,13 +505,13 @@
         id: 'KRR',
         name: 'Knowledge Rep. & Reasoning',
         short: 'KRR',
-        examDate: 'Tue, Dec 29',
         examIso: '2026-12-29',
+        examDate: 'Tue, Dec 29',
         deadlineSlot: 15,
         color: {
           dot: 'bg-emerald-400',
+          text: 'text-emerald-300',
           bar: 'bg-emerald-500',
-          text: 'text-emerald-400',
           badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
         },
       },
@@ -476,242 +519,165 @@
         id: 'PCA',
         name: 'Parallel Computer Arch.',
         short: 'PCA',
-        examDate: 'Thu, Dec 31',
         examIso: '2026-12-31',
+        examDate: 'Thu, Dec 31',
         deadlineSlot: 19,
         color: {
           dot: 'bg-amber-400',
+          text: 'text-amber-300',
           bar: 'bg-amber-500',
-          text: 'text-amber-400',
           badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
         },
       },
     };
 
-    const CUSTOM_COLOR_PALETTE = [
+    const SAMPLE_SCHEDULE_DAYS = [
       {
-        dot: 'bg-cyan-400',
-        bar: 'bg-cyan-500',
-        text: 'text-cyan-400',
-        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-      },
-      {
-        dot: 'bg-fuchsia-400',
-        bar: 'bg-fuchsia-500',
-        text: 'text-fuchsia-400',
-        badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
-      },
-      {
-        dot: 'bg-rose-400',
-        bar: 'bg-rose-500',
-        text: 'text-rose-400',
-        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-      },
-      {
-        dot: 'bg-sky-400',
-        bar: 'bg-sky-500',
-        text: 'text-sky-400',
-        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-      },
-      {
-        dot: 'bg-violet-400',
-        bar: 'bg-violet-500',
-        text: 'text-violet-400',
-        badge: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
-      },
-    ];
-
-    /**
-     * ============================================================================
-     * NIGHT-OWL SAMPLE SCHEDULE (Dec 23 – Dec 31)
-     * ============================================================================
-     */
-    const INITIAL_DAYS = [
-      {
-        id: 'wed-23',
         iso: '12-23',
         fullIso: '2026-12-23',
         label: 'Wed, Dec 23',
-        tag: 'Day 1',
+        tag: 'Heavy New Material',
         slots: [
-          { index: 0, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 1, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 2, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+          { type: 'study', index: 0, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 1, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 2, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
         ],
       },
       {
-        id: 'thu-24',
         iso: '12-24',
         fullIso: '2026-12-24',
         label: 'Thu, Dec 24',
-        tag: 'Day 2',
+        tag: 'New Material Push',
         slots: [
-          { index: 3, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 4, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 5, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+          { type: 'study', index: 3, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 4, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 5, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
         ],
       },
       {
-        id: 'fri-25',
         iso: '12-25',
         fullIso: '2026-12-25',
         label: 'Fri, Dec 25',
-        tag: 'Day 3',
+        tag: 'DL Focus + KRR/PCA',
         slots: [
-          { index: 6, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 7, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 8, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+          { type: 'study', index: 6, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 7, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 8, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
         ],
       },
       {
-        id: 'sat-26',
         iso: '12-26',
         fullIso: '2026-12-26',
         label: 'Sat, Dec 26',
         tag: 'DL Final Prep',
         slots: [
-          { index: 9, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 10, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 11, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+          { type: 'study', index: 9, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 10, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 11, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
         ],
       },
       {
-        id: 'sun-27',
         iso: '12-27',
         fullIso: '2026-12-27',
         label: 'Sun, Dec 27',
         tag: 'DL EXAM DAY',
         examSubject: 'DL',
         slots: [
-          { index: -1, label: 'EXAM', time: 'Deep Learning Final', type: 'exam', subject: 'DL' },
-          { index: -2, label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
-          { index: 12, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+          { type: 'exam', subject: 'DL', label: 'EXAM', time: 'Deep Learning Final' },
+          { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+          { type: 'study', index: 12, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
         ],
       },
       {
-        id: 'mon-28',
         iso: '12-28',
         fullIso: '2026-12-28',
         label: 'Mon, Dec 28',
         tag: 'KRR Final Prep',
         slots: [
-          { index: 13, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 14, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 15, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+          { type: 'study', index: 13, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 14, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 15, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
         ],
       },
       {
-        id: 'tue-29',
         iso: '12-29',
         fullIso: '2026-12-29',
         label: 'Tue, Dec 29',
         tag: 'KRR EXAM DAY',
         examSubject: 'KRR',
         slots: [
-          { index: -3, label: 'EXAM', time: 'Knowledge Rep. & Reasoning Final', type: 'exam', subject: 'KRR' },
-          { index: -4, label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
-          { index: 16, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+          { type: 'exam', subject: 'KRR', label: 'EXAM', time: 'Knowledge Rep. & Reasoning Final' },
+          { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+          { type: 'study', index: 16, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
         ],
       },
       {
-        id: 'wed-30',
         iso: '12-30',
         fullIso: '2026-12-30',
         label: 'Wed, Dec 30',
         tag: 'PCA Final Prep',
         slots: [
-          { index: 17, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-          { index: 18, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-          { index: 19, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)', type: 'study' },
+          { type: 'study', index: 17, label: 'Block 1', time: '2:00 – 4:30 PM' },
+          { type: 'study', index: 18, label: 'Block 2', time: '6:00 – 8:30 PM' },
+          { type: 'study', index: 19, label: 'Block 3', time: '9:30 – 11:00 PM (Sleep Early)' },
         ],
       },
       {
-        id: 'thu-31',
         iso: '12-31',
         fullIso: '2026-12-31',
         label: 'Thu, Dec 31',
         tag: 'PCA EXAM DAY',
         examSubject: 'PCA',
         slots: [
-          { index: -5, label: 'EXAM', time: 'Parallel Computer Arch. Final', type: 'exam', subject: 'PCA' },
-          { index: -6, label: 'Finished!', time: 'All Finals Completed', type: 'rest' },
+          { type: 'exam', subject: 'PCA', label: 'EXAM', time: 'Parallel Computer Arch. Final' },
+          { type: 'rest', label: 'Finished!', time: 'All Finals Completed' },
         ],
       },
     ];
 
     function createInitialItems() {
       return [
-        // Deep Learning (New: 6-12, Revision: 1-5, Practice: 13-15)
-        { id: 'dl-6', subject: 'DL', title: 'Ch. 6: Recurrent Neural Networks (RNNs)', category: 'New', weight: 1.5, order: 1, slotIndex: 0, done: false },
-        { id: 'dl-7', subject: 'DL', title: 'Ch. 7: Long Short-Term Memory (LSTM)', category: 'New', weight: 1.5, order: 2, slotIndex: 0, done: false },
-        { id: 'dl-8', subject: 'DL', title: 'Ch. 8: Deep Learning Frameworks', category: 'New', weight: 1.0, order: 3, slotIndex: 2, done: false },
-        { id: 'dl-9', subject: 'DL', title: 'Ch. 9: Data Augmentation & Transfer', category: 'New', weight: 1.0, order: 4, slotIndex: 2, done: false },
-        { id: 'dl-10', subject: 'DL', title: 'Ch. 10: Autoencoders', category: 'New', weight: 1.2, order: 5, slotIndex: 3, done: false },
-        { id: 'dl-11', subject: 'DL', title: 'Ch. 11: Generative Models', category: 'New', weight: 1.2, order: 6, slotIndex: 3, done: false },
-        { id: 'dl-12', subject: 'DL', title: 'Ch. 12: Ethics in Deep Learning', category: 'New', weight: 0.6, order: 7, slotIndex: 3, done: false },
-        { id: 'dl-1', subject: 'DL', title: 'Ch. 1: Introduction to Deep Learning', category: 'Revision', weight: 0.4, order: 8, slotIndex: 6, done: false },
-        { id: 'dl-2', subject: 'DL', title: 'Ch. 2: Gradient Descent', category: 'Revision', weight: 0.5, order: 9, slotIndex: 6, done: false },
-        { id: 'dl-3', subject: 'DL', title: 'Ch. 3: Backpropagation', category: 'Revision', weight: 0.7, order: 10, slotIndex: 6, done: false },
-        { id: 'dl-4', subject: 'DL', title: 'Ch. 4: Convolutional Neural Networks', category: 'Revision', weight: 0.7, order: 11, slotIndex: 6, done: false },
-        { id: 'dl-5', subject: 'DL', title: 'Ch. 5: CNNs (Cont.)', category: 'Revision', weight: 0.7, order: 12, slotIndex: 6, done: false },
-        { id: 'dl-p1', subject: 'DL', title: 'Deep Dive: Ch. 6–11 Weak Spots', category: 'Practice', weight: 2.0, order: 13, slotIndex: 9, done: false },
-        { id: 'dl-p2', subject: 'DL', title: 'Past Papers & MCQs (Ch. 1–12)', category: 'Practice', weight: 2.0, order: 14, slotIndex: 10, done: false },
-        { id: 'dl-p3', subject: 'DL', title: 'Light Formula & Concept Recap', category: 'Practice', weight: 1.0, order: 15, slotIndex: 11, done: false },
+        // Deep Learning
+        { id: 'dl-1', subject: 'DL', title: 'Ch. 7: Regularization & Optimization', category: 'New', weight: 1.3, order: 1, slotIndex: 0, done: false },
+        { id: 'dl-2', subject: 'DL', title: 'Ch. 8: Convolutional Neural Networks (CNNs)', category: 'New', weight: 1.4, order: 2, slotIndex: 1, done: false },
+        { id: 'dl-3', subject: 'DL', title: 'Ch. 9: Sequence Modeling: RNNs & LSTMs', category: 'New', weight: 1.4, order: 3, slotIndex: 3, done: false },
+        { id: 'dl-4', subject: 'DL', title: 'Ch. 10: Autoencoders & Generative Models', category: 'New', weight: 1.3, order: 4, slotIndex: 4, done: false },
+        { id: 'dl-5', subject: 'DL', title: 'Ch. 1–3: Foundations & Backpropagation', category: 'Revision', weight: 0.8, order: 5, slotIndex: 6, done: false },
+        { id: 'dl-6', subject: 'DL', title: 'Ch. 4–6: Loss Functions, Activation & Training', category: 'Revision', weight: 0.8, order: 6, slotIndex: 7, done: false },
+        { id: 'dl-7', subject: 'DL', title: 'Heavy Drills: CNN Dim Calc & Backprop Tracing', category: 'Practice', weight: 1.5, order: 7, slotIndex: 9, done: false },
+        { id: 'dl-8', subject: 'DL', title: 'Past Papers & Weak Spots Recap', category: 'Practice', weight: 1.4, order: 8, slotIndex: 10, done: false },
+        { id: 'dl-9', subject: 'DL', title: 'Final Formula & Concept Light Review', category: 'Practice', weight: 1.0, order: 9, slotIndex: 11, done: false },
 
-        // Knowledge Representation & Reasoning (New: 6-12, Revision: 1-5, Practice: 13-14)
-        { id: 'krr-6', subject: 'KRR', title: 'Ch. 6: Description Logics as KR Languages', category: 'New', weight: 1.5, order: 1, slotIndex: 1, done: false },
-        { id: 'krr-7', subject: 'KRR', title: 'Ch. 7: Proof Techniques', category: 'New', weight: 1.5, order: 2, slotIndex: 1, done: false },
-        { id: 'krr-8', subject: 'KRR', title: 'Ch. 8: Reasoning in Description Logics', category: 'New', weight: 1.5, order: 3, slotIndex: 5, done: false },
-        { id: 'krr-9', subject: 'KRR', title: 'Ch. 9: Ontologies & Knowledge Graphs', category: 'New', weight: 1.2, order: 4, slotIndex: 5, done: false },
-        { id: 'krr-10', subject: 'KRR', title: 'Ch. 10: Fuzzy Logic as a KR Language', category: 'New', weight: 1.2, order: 5, slotIndex: 8, done: false },
-        { id: 'krr-11', subject: 'KRR', title: 'Ch. 11: Neuro-Fuzzy Systems (ANFIS)', category: 'New', weight: 1.3, order: 6, slotIndex: 8, done: false },
-        { id: 'krr-12', subject: 'KRR', title: 'Ch. 12: Situation Calculus', category: 'New', weight: 1.5, order: 7, slotIndex: 12, done: false },
-        { id: 'krr-1', subject: 'KRR', title: 'Ch. 1: Introduction to KRR', category: 'Revision', weight: 0.4, order: 8, slotIndex: 13, done: false },
-        { id: 'krr-2', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.5, order: 9, slotIndex: 13, done: false },
-        { id: 'krr-3', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.6, order: 10, slotIndex: 13, done: false },
-        { id: 'krr-4', subject: 'KRR', title: 'Ch. 4: Consolidation: PL and FOL Review', category: 'Revision', weight: 0.5, order: 11, slotIndex: 13, done: false },
-        { id: 'krr-5', subject: 'KRR', title: 'Ch. 5: Resolution and Unification', category: 'Revision', weight: 0.8, order: 12, slotIndex: 13, done: false },
-        { id: 'krr-p1', subject: 'KRR', title: 'Drills: DL Reasoning, Proofs, ANFIS & Sit. Calc.', category: 'Practice', weight: 2.0, order: 13, slotIndex: 14, done: false },
-        { id: 'krr-p2', subject: 'KRR', title: 'Past Questions & Weak Spots Recap', category: 'Practice', weight: 1.5, order: 14, slotIndex: 15, done: false },
+        // Knowledge Representation & Reasoning
+        { id: 'krr-1', subject: 'KRR', title: 'Ch. 6: Description Logics (DL)', category: 'New', weight: 1.3, order: 1, slotIndex: 2, done: false },
+        { id: 'krr-2', subject: 'KRR', title: 'Ch. 7: Fuzzy Logic & ANFIS', category: 'New', weight: 1.3, order: 2, slotIndex: 5, done: false },
+        { id: 'krr-3', subject: 'KRR', title: 'Ch. 8: Situation Calculus & Planning', category: 'New', weight: 1.3, order: 3, slotIndex: 8, done: false },
+        { id: 'krr-4', subject: 'KRR', title: 'Ch. 1: Introduction to KRR', category: 'Revision', weight: 0.6, order: 4, slotIndex: 12, done: false },
+        { id: 'krr-5', subject: 'KRR', title: 'Ch. 2: Propositional Logic', category: 'Revision', weight: 0.7, order: 5, slotIndex: 12, done: false },
+        { id: 'krr-6', subject: 'KRR', title: 'Ch. 3: First-Order Predicate Logic (FOPL)', category: 'Revision', weight: 0.8, order: 6, slotIndex: 13, done: false },
+        { id: 'krr-7', subject: 'KRR', title: 'Ch. 4: Consolidation: PL and FOL Review', category: 'Revision', weight: 0.7, order: 7, slotIndex: 13, done: false },
+        { id: 'krr-8', subject: 'KRR', title: 'Ch. 5: Resolution and Unification', category: 'Revision', weight: 0.9, order: 8, slotIndex: 14, done: false },
+        { id: 'krr-9', subject: 'KRR', title: 'Drills: DL Reasoning, Proofs, ANFIS & Sit. Calc.', category: 'Practice', weight: 1.5, order: 9, slotIndex: 14, done: false },
+        { id: 'krr-10', subject: 'KRR', title: 'Past Questions & Weak Spots Recap', category: 'Practice', weight: 1.3, order: 10, slotIndex: 15, done: false },
 
-        // Parallel Computer Architecture (New: 8-14, Revision: 1-7, Practice: 15-16)
-        { id: 'pca-8', subject: 'PCA', title: 'Ch. 8: OpenMP: Race Conditions', category: 'New', weight: 1.2, order: 1, slotIndex: 4, done: false },
-        { id: 'pca-9', subject: 'PCA', title: 'Ch. 9: OpenMP: Data-Sharing Rules', category: 'New', weight: 1.2, order: 2, slotIndex: 4, done: false },
-        { id: 'pca-10', subject: 'PCA', title: 'Ch. 10: OpenMP: Loop Scheduling', category: 'New', weight: 1.1, order: 3, slotIndex: 4, done: false },
-        { id: 'pca-11', subject: 'PCA', title: "Ch. 11: Amdahl's Law and Efficiency", category: 'New', weight: 1.3, order: 4, slotIndex: 7, done: false },
-        { id: 'pca-12', subject: 'PCA', title: 'Ch. 12: Matrix Multiplication', category: 'New', weight: 1.3, order: 5, slotIndex: 7, done: false },
-        { id: 'pca-13', subject: 'PCA', title: 'Ch. 13: GPU Programming: CUDA', category: 'New', weight: 1.5, order: 6, slotIndex: 16, done: false },
-        { id: 'pca-14', subject: 'PCA', title: 'Ch. 14: Quantum Future', category: 'New', weight: 0.8, order: 7, slotIndex: 16, done: false },
-        { id: 'pca-1', subject: 'PCA', title: 'Ch. 1: Why Parallel Computing', category: 'Revision', weight: 0.3, order: 8, slotIndex: 17, done: false },
-        { id: 'pca-2', subject: 'PCA', title: 'Ch. 2: Multi-Core Processors', category: 'Revision', weight: 0.4, order: 9, slotIndex: 17, done: false },
-        { id: 'pca-3', subject: 'PCA', title: 'Ch. 3: Introduction to Parallel Computer', category: 'Revision', weight: 0.4, order: 10, slotIndex: 17, done: false },
-        { id: 'pca-4', subject: 'PCA', title: "Ch. 4: Von Neumann & Flynn's Classification", category: 'Revision', weight: 0.5, order: 11, slotIndex: 17, done: false },
-        { id: 'pca-5', subject: 'PCA', title: 'Ch. 5: Parallel Programming: Pthreads', category: 'Revision', weight: 0.6, order: 12, slotIndex: 17, done: false },
-        { id: 'pca-6', subject: 'PCA', title: 'Ch. 6: OpenMP (Part A)', category: 'Revision', weight: 0.5, order: 13, slotIndex: 17, done: false },
-        { id: 'pca-7', subject: 'PCA', title: 'Ch. 7: OpenMP (Part B)', category: 'Revision', weight: 0.5, order: 14, slotIndex: 17, done: false },
-        { id: 'pca-p1', subject: 'PCA', title: "Heavy Drills: OpenMP Tracing, Amdahl's Law, CUDA", category: 'Practice', weight: 2.0, order: 15, slotIndex: 18, done: false },
-        { id: 'pca-p2', subject: 'PCA', title: 'Final Recap: OpenMP Rules & Formulas', category: 'Practice', weight: 1.2, order: 16, slotIndex: 19, done: false },
+        // Parallel Computer Architecture
+        { id: 'pca-1', subject: 'PCA', title: 'Ch. 2: Multi-Core Processors', category: 'Revision', weight: 0.7, order: 1, slotIndex: 16, done: false },
+        { id: 'pca-2', subject: 'PCA', title: 'Ch. 3: Introduction to Parallel Computer', category: 'Revision', weight: 0.7, order: 2, slotIndex: 16, done: false },
+        { id: 'pca-3', subject: 'PCA', title: 'Ch. 4: Von Neumann & Flynn\'s Classification', category: 'Revision', weight: 0.7, order: 3, slotIndex: 17, done: false },
+        { id: 'pca-4', subject: 'PCA', title: 'Ch. 5: Parallel Programming: Pthreads', category: 'Revision', weight: 0.9, order: 4, slotIndex: 17, done: false },
+        { id: 'pca-5', subject: 'PCA', title: 'Ch. 6: OpenMP (Part A)', category: 'Revision', weight: 0.9, order: 5, slotIndex: 18, done: false },
+        { id: 'pca-6', subject: 'PCA', title: 'Ch. 7: OpenMP (Part B)', category: 'Revision', weight: 0.9, order: 6, slotIndex: 18, done: false },
+        { id: 'pca-7', subject: 'PCA', title: 'Heavy Drills: OpenMP Tracing, Amdahl\'s Law, CUDA', category: 'Practice', weight: 1.5, order: 7, slotIndex: 19, done: false },
+        { id: 'pca-8', subject: 'PCA', title: 'Final Recap: OpenMP Rules & Formulas', category: 'Practice', weight: 1.1, order: 8, slotIndex: 19, done: false },
       ];
     }
 
-    /**
-     * ============================================================================
-     * APPLICATION STATE & HISTORY
-     * ============================================================================
-     */
-    function getTodayIso() {
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
-    }
-
-    function createFreshState(startDate = getTodayIso(), numDays = 9) {
+    function createFreshEmptyState() {
+      const todayIso = new Date().toISOString().slice(0, 10);
       return {
         planMode: 'fresh',
-        startDate,
-        numDays,
+        startDate: todayIso,
+        numDays: 9,
         items: [],
         customSubjects: {},
         skippedSlots: [],
@@ -720,81 +686,85 @@
       };
     }
 
-    let state = createFreshState();
-
+    /**
+     * ============================================================================
+     * APPLICATION STATE & SCHEDULE HELPERS
+     * ============================================================================
+     */
+    let state = createFreshEmptyState();
     let historyStack = [];
+    let isProgressExpanded = false;
+    let isAddingNewCourse = false;
+    let archiveSubTab = 'finished';
 
-    function pushHistory() {
-      historyStack.push(JSON.stringify(state));
-      if (historyStack.length > 25) historyStack.shift();
-      updateUndoButton();
-    }
-
-    function updateUndoButton() {
-      const btn = document.getElementById('btn-undo');
-      if (btn) btn.disabled = historyStack.length === 0;
-    }
+    // Firebase runtime state
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeDoc = null;
+    let lastCloudError = null;
+    let authMode = 'signin';
+    let isApplyingRemoteUpdate = false;
 
     function getAllSubjects() {
       if (state.planMode === 'fresh') {
         return { ...(state.customSubjects || {}) };
       }
-      return { ...SUBJECTS, ...(state.customSubjects || {}) };
+      return { ...DEFAULT_SUBJECTS, ...(state.customSubjects || {}) };
     }
 
     function getScheduleDays() {
       if (state.planMode !== 'fresh') {
-        return INITIAL_DAYS;
+        return SAMPLE_SCHEDULE_DAYS;
       }
 
-      const startStr = state.startDate || new Date().toISOString().slice(0, 10);
-      const numDays = Math.max(3, Math.min(21, Number(state.numDays) || 9));
-      const parts = startStr.split('-').map(Number);
-      const baseDate = new Date(parts[0] || 2026, (parts[1] || 1) - 1, parts[2] || 1);
-      const customList = Object.values(state.customSubjects || {});
-
       const days = [];
-      let slotCounter = 0;
+      const startParts = (state.startDate || new Date().toISOString().slice(0, 10)).split('-').map(Number);
+      const baseDate = new Date(startParts[0], (startParts[1] || 1) - 1, startParts[2] || 1);
+      const totalDays = Math.max(3, Math.min(21, Number(state.numDays) || 9));
+      const allSubjects = Object.values(state.customSubjects || {});
 
-      for (let i = 0; i < numDays; i++) {
-        const cur = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i);
-        const yyyy = cur.getFullYear();
-        const mm = String(cur.getMonth() + 1).padStart(2, '0');
-        const dd = String(cur.getDate()).padStart(2, '0');
+      let slotCursor = 0;
+      for (let d = 0; d < totalDays; d++) {
+        const dt = new Date(baseDate);
+        dt.setDate(baseDate.getDate() + d);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
         const fullIso = `${yyyy}-${mm}-${dd}`;
-        const label = cur.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-        const examsToday = customList.filter(s => s.examIso === fullIso);
+        const iso = `${mm}-${dd}`;
+        const label = dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-        if (examsToday.length > 0) {
-          const primaryExam = examsToday[0];
+        const examSubj = allSubjects.find(s => s.examIso === fullIso);
+        if (examSubj) {
           days.push({
-            id: `day-${fullIso}`,
-            iso: `${mm}-${dd}`,
+            iso,
             fullIso,
             label,
-            tag: `${primaryExam.short} EXAM DAY`,
-            examSubject: primaryExam.id,
+            tag: `${examSubj.short} EXAM DAY`,
+            examSubject: examSubj.id,
             slots: [
-              { index: -(i * 10 + 1), label: 'EXAM', time: `${primaryExam.name} Final`, type: 'exam', subject: primaryExam.id },
-              { index: -(i * 10 + 2), label: 'Recovery', time: 'Nap, Eat & Decompress', type: 'rest' },
-              { index: slotCounter++, label: 'Block 3', time: '10:00 PM – 12:00 AM', type: 'study' },
+              { type: 'exam', subject: examSubj.id, label: 'EXAM', time: `${examSubj.name} Final` },
+              { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+              { type: 'study', index: slotCursor++, label: 'Block 3', time: '10:00 PM – 12:00 AM' },
             ],
           });
         } else {
           days.push({
-            id: `day-${fullIso}`,
-            iso: `${mm}-${dd}`,
+            iso,
             fullIso,
             label,
-            tag: `Day ${i + 1}`,
+            tag: `Day ${d + 1}`,
             slots: [
-              { index: slotCounter++, label: 'Block 1', time: '2:00 – 4:30 PM', type: 'study' },
-              { index: slotCounter++, label: 'Block 2', time: '6:00 – 8:30 PM', type: 'study' },
-              { index: slotCounter++, label: 'Block 3', time: '10:00 PM – 12:30 AM', type: 'study' },
+              { type: 'study', index: slotCursor++, label: 'Block 1', time: '2:00 – 4:30 PM' },
+              { type: 'study', index: slotCursor++, label: 'Block 2', time: '6:00 – 8:30 PM' },
+              { type: 'study', index: slotCursor++, label: 'Block 3', time: '10:00 PM – 12:30 AM' },
             ],
           });
         }
       }
+
       return days;
     }
 
@@ -811,348 +781,354 @@
     function getSlotMeta(slotIndex) {
       for (const day of getScheduleDays()) {
         for (const slot of day.slots) {
-          if (slot.index === slotIndex) {
+          if (slot.type === 'study' && slot.index === slotIndex) {
             return { dayLabel: day.label, slotLabel: slot.label, time: slot.time };
           }
         }
       }
-      return { dayLabel: 'Schedule', slotLabel: `Slot ${slotIndex + 1}`, time: '' };
+      return { dayLabel: 'Schedule', slotLabel: `Block #${slotIndex + 1}`, time: '' };
+    }
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify(state));
+      if (historyStack.length > 25) historyStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btn-undo');
+      if (btn) btn.disabled = historyStack.length === 0;
     }
 
     /**
      * ============================================================================
-     * CLOUD SYNC & AUTHENTICATION (Firebase Auth + Firestore)
+     * AUTHENTICATION & CLOUD PERSISTENCE
      * ============================================================================
      */
-    function setSyncStatus(status, label) {
+    function updateSyncUI(status, label) {
       const dot = document.getElementById('sync-dot');
       const text = document.getElementById('sync-label');
       if (!dot || !text) return;
 
-      const dotMap = {
-        connecting: 'bg-amber-400 animate-pulse',
-        saving: 'bg-indigo-400 animate-pulse',
-        synced: 'bg-emerald-400',
-        error: 'bg-rose-400',
+      const dotColors = {
+        saved: 'bg-emerald-400',
+        syncing: 'bg-amber-400 animate-pulse',
+        error: 'bg-rose-500',
+        offline: 'bg-zinc-500',
       };
-      dot.className = `w-1.5 h-1.5 rounded-full ${dotMap[status] || 'bg-zinc-500'}`;
+      dot.className = `w-1.5 h-1.5 rounded-full ${dotColors[status] || dotColors.offline}`;
       text.textContent = label;
     }
 
-    function getUserScheduleDocRef() {
-      if (!db || !currentUser) return null;
-      return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'schedule_data', 'main');
-    }
-
     function showAuthScreen() {
-      document.getElementById('app-shell')?.classList.add('hidden');
-      document.getElementById('auth-screen')?.classList.remove('hidden');
-      setAuthError('');
+      const authScreen = document.getElementById('auth-screen');
+      const appShell = document.getElementById('app-shell');
+      if (authScreen) authScreen.classList.remove('hidden');
+      if (appShell) appShell.classList.add('hidden');
     }
 
     function hideAuthScreen() {
-      document.getElementById('auth-screen')?.classList.add('hidden');
-      document.getElementById('app-shell')?.classList.remove('hidden');
-    }
-
-    function setAuthError(msg) {
-      const errBox = document.getElementById('auth-error');
-      if (!errBox) return;
-      if (!msg) {
-        errBox.classList.add('hidden');
-        errBox.textContent = '';
-        return;
-      }
-      errBox.textContent = msg;
-      errBox.classList.remove('hidden');
+      const authScreen = document.getElementById('auth-screen');
+      const appShell = document.getElementById('app-shell');
+      if (authScreen) authScreen.classList.add('hidden');
+      if (appShell) appShell.classList.remove('hidden');
     }
 
     function setAuthMode(mode) {
-      authMode = mode;
+      authMode = mode === 'signup' ? 'signup' : 'signin';
       const signinTab = document.getElementById('auth-tab-signin');
       const signupTab = document.getElementById('auth-tab-signup');
       const submitBtn = document.getElementById('btn-auth-submit');
-      setAuthError('');
+      const pwdInput = document.getElementById('auth-password');
 
-      if (mode === 'signup') {
-        signupTab.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-        signinTab.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-        submitBtn.textContent = 'Create Account';
+      const activeCls = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+      const inactiveCls = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+
+      if (signinTab) signinTab.className = authMode === 'signin' ? activeCls : inactiveCls;
+      if (signupTab) signupTab.className = authMode === 'signup' ? activeCls : inactiveCls;
+      if (submitBtn) submitBtn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
+      if (pwdInput) pwdInput.autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
+      showAuthError('');
+    }
+
+    function showAuthError(message) {
+      const box = document.getElementById('auth-error');
+      if (!box) return;
+      if (!message) {
+        box.textContent = '';
+        box.classList.add('hidden');
       } else {
-        signinTab.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
-        signupTab.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
-        submitBtn.textContent = 'Sign In';
+        box.textContent = message;
+        box.classList.remove('hidden');
       }
     }
 
-    function formatAuthError(error) {
-      const code = error && error.code ? error.code : '';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        return 'Incorrect email or password. Please try again.';
+    function getUserDocRef(uid) {
+      return doc(db, 'artifacts', APP_ID, 'users', uid, 'scheduler', 'state');
+    }
+
+    function normalizeState(raw) {
+      const base = createFreshEmptyState();
+      if (!raw || typeof raw !== 'object') return base;
+      return {
+        planMode: raw.planMode === 'sample' ? 'sample' : 'fresh',
+        startDate: raw.startDate || base.startDate,
+        numDays: Number(raw.numDays) || 9,
+        items: Array.isArray(raw.items) ? raw.items : [],
+        customSubjects: raw.customSubjects && typeof raw.customSubjects === 'object' ? raw.customSubjects : {},
+        skippedSlots: Array.isArray(raw.skippedSlots) ? raw.skippedSlots : [],
+        currentView: ['schedule', 'checklist', 'archive'].includes(raw.currentView) ? raw.currentView : 'schedule',
+        lastRescheduleInfo: raw.lastRescheduleInfo || null,
+      };
+    }
+
+    async function saveState() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors
       }
-      if (code === 'auth/email-already-in-use') {
-        return 'An account with this email already exists. Switch to Sign In.';
+
+      if (!db || !currentUser || isApplyingRemoteUpdate) return;
+
+      const displayTag = currentUser.email
+        ? currentUser.email.split('@')[0]
+        : (currentUser.displayName || 'Synced');
+
+      updateSyncUI('syncing', 'Saving...');
+      try {
+        await setDoc(getUserDocRef(currentUser.uid), {
+          ...state,
+          updatedAt: Date.now(),
+        });
+        lastCloudError = null;
+        updateSyncUI('saved', `Saved · ${displayTag}`);
+      } catch (err) {
+        console.error('Firestore save error:', err);
+        lastCloudError = err.code || err.message || 'Save failed';
+        updateSyncUI('error', 'Save Failed');
+        showToast(`Cloud save failed: ${lastCloudError}`, 'warn');
       }
-      if (code === 'auth/weak-password') {
-        return 'Password should be at least 6 characters.';
+    }
+
+    function subscribeToUserCloudState(user) {
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
       }
-      if (code === 'auth/popup-closed-by-user') {
-        return 'Sign-in popup was closed before finishing.';
-      }
-      if (code === 'auth/operation-not-allowed') {
-        return 'Enable Google and Email/Password under Firebase Console → Authentication → Sign-in method.';
-      }
-      if (code === 'auth/unauthorized-domain') {
-        return 'Add this domain under Firebase Console → Authentication → Settings → Authorized domains.';
-      }
-      return (error && error.message) ? error.message : 'Sign-in failed. Please try again.';
+
+      const displayTag = user.email
+        ? user.email.split('@')[0]
+        : (user.displayName || 'Synced');
+
+      updateSyncUI('syncing', 'Syncing...');
+
+      unsubscribeDoc = onSnapshot(
+        getUserDocRef(user.uid),
+        (snapshot) => {
+          lastCloudError = null;
+          if (snapshot.exists()) {
+            isApplyingRemoteUpdate = true;
+            state = normalizeState(snapshot.data());
+            render();
+            isApplyingRemoteUpdate = false;
+            updateSyncUI('saved', `Saved · ${displayTag}`);
+          } else {
+            // Brand-new account: start with a clean empty schedule
+            state = createFreshEmptyState();
+            render();
+            saveState();
+          }
+        },
+        (err) => {
+          console.error('Firestore snapshot error:', err);
+          lastCloudError = err.code || err.message || 'Sync error';
+          updateSyncUI('error', 'Sync Error');
+        }
+      );
     }
 
     async function handleGoogleSignIn() {
       if (!auth) {
-        setAuthError('Firebase is not initialized yet.');
+        showAuthError('Firebase is not configured yet.');
         return;
       }
-      setAuthError('');
+      showAuthError('');
       try {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
-      } catch (e) {
-        console.error('Google sign-in error:', e);
-        setAuthError(formatAuthError(e));
+      } catch (err) {
+        console.error('Google sign-in error:', err);
+        showAuthError(err.message || 'Google Sign-In failed.');
       }
     }
 
     async function handleEmailAuthSubmit(event) {
       event.preventDefault();
       if (!auth) {
-        setAuthError('Firebase is not initialized yet.');
+        showAuthError('Firebase is not configured yet.');
         return;
       }
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
-      const btn = document.getElementById('btn-auth-submit');
-      setAuthError('');
-      btn.disabled = true;
-      btn.textContent = authMode === 'signup' ? 'Creating account...' : 'Signing in...';
+      if (!email || !password) return;
 
+      showAuthError('');
       try {
         if (authMode === 'signup') {
           await createUserWithEmailAndPassword(auth, email, password);
-          showToast('Account created! Welcome to Finals Command Center.', 'success');
         } else {
           await signInWithEmailAndPassword(auth, email, password);
-          showToast('Welcome back!', 'success');
         }
-      } catch (e) {
-        console.error('Email auth error:', e);
-        setAuthError(formatAuthError(e));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = authMode === 'signup' ? 'Create Account' : 'Sign In';
+      } catch (err) {
+        console.error('Email auth error:', err);
+        showAuthError(err.message || 'Authentication failed.');
       }
     }
 
     async function handleSignOut() {
       if (!auth) return;
       try {
-        if (unsubscribeSnapshot) {
-          unsubscribeSnapshot();
-          unsubscribeSnapshot = null;
+        if (unsubscribeDoc) {
+          unsubscribeDoc();
+          unsubscribeDoc = null;
         }
         await signOut(auth);
         closeAccountModal();
-        state = createFreshState();
+        state = createFreshEmptyState();
         historyStack = [];
-        updateUndoButton();
-        showAuthScreen();
         render();
+        showAuthScreen();
         showToast('Signed out.', 'info');
-      } catch (e) {
-        console.error('Sign out error:', e);
-        showToast('Could not sign out.', 'warn');
+      } catch (err) {
+        showToast(`Sign out failed: ${err.message}`, 'warn');
       }
-    }
-
-    function getUserDisplayTag() {
-      if (!currentUser) return 'Saved';
-      if (currentUser.displayName) return currentUser.displayName.split(' ')[0];
-      if (currentUser.email) return currentUser.email.split('@')[0];
-      return 'Saved';
-    }
-
-    function subscribeToSchedule() {
-      const docRef = getUserScheduleDocRef();
-      if (!docRef) return;
-
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
-
-      setSyncStatus('connecting', 'Syncing...');
-
-      unsubscribeSnapshot = onSnapshot(
-        docRef,
-        (snapshot) => {
-          lastCloudError = '';
-          if (snapshot.exists()) {
-            const data = snapshot.data();
-            if (data && Array.isArray(data.items) && !hasPendingCloudWrite) {
-              state = {
-                planMode: data.planMode || 'fresh',
-                startDate: data.startDate || getTodayIso(),
-                numDays: data.numDays || 9,
-                items: data.items,
-                customSubjects: data.customSubjects && typeof data.customSubjects === 'object' ? data.customSubjects : {},
-                skippedSlots: Array.isArray(data.skippedSlots) ? data.skippedSlots : [],
-                currentView: data.currentView || 'schedule',
-                lastRescheduleInfo: data.lastRescheduleInfo || null,
-              };
-              render();
-            }
-          } else if (!hasPendingCloudWrite) {
-            // Brand-new account: start completely clean from scratch
-            state = createFreshState();
-            render();
-          }
-          if (hasPendingCloudWrite) {
-            hasPendingCloudWrite = false;
-            saveState();
-            return;
-          }
-          setSyncStatus('synced', `Saved · ${getUserDisplayTag()}`);
-        },
-        (error) => {
-          console.error('Cloud sync listener error:', error);
-          lastCloudError = (error && (error.code || error.message)) || 'Unknown Firestore error';
-          setSyncStatus('error', 'Sync Error');
-          showToast(`Cloud sync failed: ${lastCloudError}`, 'warn');
-        }
-      );
     }
 
     async function initCloudSync() {
-      setSyncStatus('connecting', 'Connecting...');
+      const hasValidConfig =
+        firebaseConfig &&
+        firebaseConfig.apiKey &&
+        !String(firebaseConfig.apiKey).startsWith('PASTE_');
+
+      if (!hasValidConfig) {
+        lastCloudError = 'Missing Firebase apiKey in index.html';
+        updateSyncUI('offline', 'Offline');
+        showAuthError('Paste your Firebase config in index.html to enable Sign-In.');
+        showAuthScreen();
+        return;
+      }
+
       try {
-        let firebaseConfig = null;
-        const isPreviewEnv = typeof __firebase_config !== 'undefined' && __firebase_config;
-
-        if (isPreviewEnv) {
-          firebaseConfig = JSON.parse(__firebase_config);
-        } else if (
-          GITHUB_FIREBASE_CONFIG &&
-          GITHUB_FIREBASE_CONFIG.apiKey &&
-          GITHUB_FIREBASE_CONFIG.apiKey !== 'PASTE_YOUR_API_KEY'
-        ) {
-          firebaseConfig = GITHUB_FIREBASE_CONFIG;
-        } else {
-          setSyncStatus('error', 'Setup Cloud');
-          return;
-        }
-
-        const app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = auth.currentUser;
-          if (currentUser) {
-            hideAuthScreen();
-            subscribeToSchedule();
-          }
-          return;
-        }
+        firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
 
         onAuthStateChanged(auth, (user) => {
           currentUser = user;
           if (user) {
             hideAuthScreen();
-            subscribeToSchedule();
+            subscribeToUserCloudState(user);
           } else {
-            if (unsubscribeSnapshot) {
-              unsubscribeSnapshot();
-              unsubscribeSnapshot = null;
+            if (unsubscribeDoc) {
+              unsubscribeDoc();
+              unsubscribeDoc = null;
             }
-            setSyncStatus('connecting', 'Sign In');
+            updateSyncUI('offline', 'Signed Out');
             showAuthScreen();
           }
         });
-      } catch (e) {
-        console.error('Failed to initialize cloud sync:', e);
-        lastCloudError = (e && (e.code || e.message)) || 'Auth/Init failed';
-        setSyncStatus('error', 'Offline');
-        showToast(`Cloud connect failed: ${lastCloudError}`, 'warn');
-      }
-    }
 
-    async function saveState() {
-      if (!currentUser || !db) {
-        hasPendingCloudWrite = true;
-        return;
-      }
-      const docRef = getUserScheduleDocRef();
-      if (!docRef) return;
-
-      setSyncStatus('saving', 'Saving...');
-      try {
-        await setDoc(docRef, {
-          planMode: state.planMode || 'sample',
-          startDate: state.startDate || '2026-12-23',
-          numDays: state.numDays || 9,
-          items: state.items,
-          customSubjects: state.customSubjects || {},
-          skippedSlots: state.skippedSlots,
-          currentView: state.currentView,
-          lastRescheduleInfo: state.lastRescheduleInfo,
-          updatedAt: Date.now(),
-        });
-        lastCloudError = '';
-        setSyncStatus('synced', `Saved · ${getUserDisplayTag()}`);
-      } catch (e) {
-        console.error('Failed to save state to cloud:', e);
-        lastCloudError = (e && (e.code || e.message)) || 'Write failed';
-        setSyncStatus('error', 'Save Failed');
-        showToast(`Cloud save failed: ${lastCloudError}`, 'warn');
+        // Auto-authenticate inside the preview sandbox when a custom token is provided
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        }
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        lastCloudError = err.code || err.message || 'Init failed';
+        updateSyncUI('error', 'Offline');
+        showAuthError(lastCloudError);
+        showAuthScreen();
       }
     }
 
     /**
      * ============================================================================
-     * ADAPTIVE RESCHEDULER ENGINE
+     * ADAPTIVE RESCHEDULER ENGINE (Global Load-Balanced Water-Filling)
      * ============================================================================
      */
-    function distributeItemsAcrossSlots(items, validSlots, fallbackSlot) {
+    function getEffectiveWeight(item) {
+      // Floor + per-item overhead prevents cramming 5 small revision chapters into one block
+      return Math.max(0.7, item.weight || 1.0) + 0.25;
+    }
+
+    function computeWaterFillBudgets(validSlots, slotLoads, totalToAdd) {
+      const sortedByLoad = [...validSlots].sort((a, b) => (slotLoads[a] || 0) - (slotLoads[b] || 0));
+      let remaining = totalToAdd;
+      let waterLevel = slotLoads[sortedByLoad[0]] || 0;
+
+      for (let i = 0; i < sortedByLoad.length; i++) {
+        const currentLoad = slotLoads[sortedByLoad[i]] || 0;
+        const nextLoad = i + 1 < sortedByLoad.length ? (slotLoads[sortedByLoad[i + 1]] || 0) : Infinity;
+        const count = i + 1;
+        const needed = (nextLoad - currentLoad) * count;
+
+        if (remaining <= needed) {
+          waterLevel = currentLoad + remaining / count;
+          remaining = 0;
+          break;
+        }
+        remaining -= needed;
+        waterLevel = nextLoad;
+      }
+
+      const budgets = {};
+      validSlots.forEach(s => {
+        budgets[s] = Math.max(0, waterLevel - (slotLoads[s] || 0));
+      });
+      return budgets;
+    }
+
+    function distributeItemsAcrossSlots(items, validSlots, fallbackSlot, slotLoads) {
       if (items.length === 0) return false;
       if (validSlots.length === 0) {
         items.forEach(item => {
           item.slotIndex = fallbackSlot;
+          slotLoads[fallbackSlot] = (slotLoads[fallbackSlot] || 0) + getEffectiveWeight(item);
         });
         return true; // Crunch warning
       }
 
       const sorted = [...items].sort((a, b) => a.order - b.order);
-      const totalWeight = sorted.reduce((sum, item) => sum + item.weight, 0);
-      const targetPerSlot = totalWeight / validSlots.length;
+      const totalEffective = sorted.reduce((sum, item) => sum + getEffectiveWeight(item), 0);
+      const budgets = computeWaterFillBudgets(validSlots, slotLoads, totalEffective);
 
+      // Keep slots in chronological order that received budget from water-filling
+      const activeSlots = validSlots.filter(s => (budgets[s] || 0) > 0.001);
+      const targetSlots = activeSlots.length > 0 ? activeSlots : validSlots;
+
+      const cumThresholds = [];
+      let running = 0;
+      targetSlots.forEach(s => {
+        running += budgets[s] || 0;
+        cumThresholds.push(running);
+      });
+
+      let assignedSoFar = 0;
       let slotCursor = 0;
-      let currentSlotLoad = 0;
 
-      sorted.forEach((item, idx) => {
-        const remainingItems = sorted.length - idx;
-        const remainingSlots = validSlots.length - slotCursor;
+      sorted.forEach(item => {
+        const eff = getEffectiveWeight(item);
+        const midpoint = assignedSoFar + eff * 0.5;
 
-        if (
-          slotCursor < validSlots.length - 1 &&
-          currentSlotLoad > 0 &&
-          (currentSlotLoad + item.weight * 0.5 > targetPerSlot || remainingItems <= remainingSlots - 1)
-        ) {
+        while (slotCursor < targetSlots.length - 1 && midpoint > cumThresholds[slotCursor]) {
           slotCursor++;
-          currentSlotLoad = 0;
         }
-        item.slotIndex = validSlots[slotCursor];
-        currentSlotLoad += item.weight;
+
+        const chosenSlot = targetSlots[slotCursor];
+        item.slotIndex = chosenSlot;
+        slotLoads[chosenSlot] = (slotLoads[chosenSlot] || 0) + eff;
+        assignedSoFar += eff;
       });
 
       return false;
@@ -1176,74 +1152,77 @@
         return { movedCount: 0, crunchSubjects: [] };
       }
 
+      // Seed current loads from any fixed unfinished items already sitting in candidate slots
+      const toScheduleIds = new Set(itemsToSchedule.map(i => i.id));
+      const slotLoads = {};
+      fallbackPool.forEach(s => {
+        slotLoads[s] = 0;
+      });
+      state.items.forEach(item => {
+        if (!item.done && !toScheduleIds.has(item.id) && slotLoads[item.slotIndex] !== undefined) {
+          slotLoads[item.slotIndex] += getEffectiveWeight(item);
+        }
+      });
+
       const allSubjects = getAllSubjects();
       const crunchSubjects = [];
 
-      if (state.planMode === 'sample') {
-        // 1. Deep Learning (Exam Sun Dec 27 -> deadlineSlot 11)
-        const dlItems = itemsToSchedule.filter(i => i.subject === 'DL');
-        if (dlItems.length > 0) {
-          const dlSlots = fallbackPool.filter(s => s <= SUBJECTS.DL.deadlineSlot);
-          const dlCrunch = distributeItemsAcrossSlots(dlItems, dlSlots, Math.min(maxSlotIdx, SUBJECTS.DL.deadlineSlot));
-          if (dlCrunch) crunchSubjects.push('DL');
-        }
+      // Group all subjects with pending items and schedule earliest-exam-first using water-filling
+      const subjectKeys = [...new Set(itemsToSchedule.map(i => i.subject))].sort((a, b) => {
+        const da = allSubjects[a] ? allSubjects[a].deadlineSlot : maxSlotIdx;
+        const db = allSubjects[b] ? allSubjects[b].deadlineSlot : maxSlotIdx;
+        return da - db;
+      });
 
-        // 2. KRR (Exam Tue Dec 29 -> deadlineSlot 15)
-        const krrItems = itemsToSchedule.filter(i => i.subject === 'KRR');
-        if (krrItems.length > 0) {
-          const krrSlots = fallbackPool.filter(s => s <= SUBJECTS.KRR.deadlineSlot);
-          const krrCrunch = distributeItemsAcrossSlots(krrItems, krrSlots, Math.min(maxSlotIdx, SUBJECTS.KRR.deadlineSlot));
-          if (krrCrunch) crunchSubjects.push('KRR');
-        }
-
-        // 3. PCA (Exam Thu Dec 31 -> deadlineSlot 19)
-        const pcaItems = itemsToSchedule.filter(i => i.subject === 'PCA');
-        if (pcaItems.length > 0) {
-          const pcaSlots = fallbackPool.filter(s => s <= SUBJECTS.PCA.deadlineSlot);
-          const pcaCrunch = distributeItemsAcrossSlots(pcaItems, pcaSlots, Math.min(maxSlotIdx, SUBJECTS.PCA.deadlineSlot));
-          if (pcaCrunch) crunchSubjects.push('PCA');
-        }
-      }
-
-      // 4. Custom courses (works in both sample and fresh modes)
-      const customKeys = Object.keys(state.customSubjects || {});
-      customKeys.forEach(key => {
-        const customItems = itemsToSchedule.filter(i => i.subject === key);
-        if (customItems.length === 0) return;
+      subjectKeys.forEach(key => {
+        const subjItems = itemsToSchedule.filter(i => i.subject === key);
         const subj = allSubjects[key];
         const deadline = subj ? Math.min(maxSlotIdx, subj.deadlineSlot) : maxSlotIdx;
         const validSlots = fallbackPool.filter(s => s <= deadline);
-
-        if (validSlots.length === 0) {
-          customItems.forEach(i => {
-            i.slotIndex = Math.max(0, deadline);
-          });
+        const crunch = distributeItemsAcrossSlots(
+          subjItems,
+          validSlots,
+          Math.max(0, deadline),
+          slotLoads
+        );
+        if (crunch) {
           crunchSubjects.push(subj ? subj.short : key);
-        } else {
-          // Clear stale slot indices first so load balancing fills the restored slot cleanly
-          customItems.forEach(i => {
-            i.slotIndex = -999;
-          });
-          customItems
-            .sort((a, b) => a.order - b.order)
-            .forEach(item => {
-              let bestSlot = validSlots[0];
-              let bestLoad = Infinity;
-              validSlots.forEach(slotIdx => {
-                const load = state.items
-                  .filter(i => !i.done && i.id !== item.id && i.slotIndex === slotIdx)
-                  .reduce((sum, i) => sum + i.weight, 0);
-                if (load < bestLoad) {
-                  bestLoad = load;
-                  bestSlot = slotIdx;
-                }
-              });
-              item.slotIndex = bestSlot;
-            });
         }
       });
 
       return { movedCount: itemsToSchedule.length, crunchSubjects };
+    }
+
+    function rebalanceRemainingSchedule() {
+      const openSlots = getAllStudySlotIndices().filter(idx => !state.skippedSlots.includes(idx));
+      if (openSlots.length === 0) {
+        showToast('No open study blocks available to rebalance.', 'warn');
+        return;
+      }
+
+      // Start rebalancing from the earliest open slot that has unfinished work (or the first open slot)
+      const unfinishedSlots = state.items
+        .filter(i => !i.done && openSlots.includes(i.slotIndex))
+        .map(i => i.slotIndex);
+      const startSlot = unfinishedSlots.length > 0 ? Math.min(...unfinishedSlots) : openSlots[0];
+
+      pushHistory();
+      const result = runAdaptiveRescheduler(startSlot, true);
+      if (result.movedCount === 0) {
+        historyStack.pop();
+        updateUndoButton();
+        showToast('No remaining chapters to rebalance.', 'info');
+        return;
+      }
+
+      let msg = `Rebalanced ${result.movedCount} remaining item(s) evenly across your open blocks.`;
+      if (result.crunchSubjects.length > 0) {
+        msg += ` Tight window for: ${result.crunchSubjects.join(', ')}.`;
+      }
+      state.lastRescheduleInfo = msg;
+      saveState();
+      render();
+      showToast(msg, result.crunchSubjects.length > 0 ? 'warn' : 'success');
     }
 
     /**
@@ -2270,6 +2249,7 @@
     window.toggleEntireSlot = toggleEntireSlot;
     window.handleMissedSlot = handleMissedSlot;
     window.restoreSkippedSlot = restoreSkippedSlot;
+    window.rebalanceRemainingSchedule = rebalanceRemainingSchedule;
     window.dismissRescheduleBanner = dismissRescheduleBanner;
     window.undoLastAction = undoLastAction;
     window.copyStatusSummary = copyStatusSummary;
