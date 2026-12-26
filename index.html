@@ -48,33 +48,22 @@
 
     <!-- Sticky Top Header -->
     <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
-      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <!-- Brand & Sync Status -->
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-400 border border-indigo-500/30">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
-                </svg>
-              </span>
-              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Finals Command Center</h1>
-              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">Night-Owl Mode</span>
-              <button type="button" id="sync-status" onclick="openAccountModal()" title="Account & Cloud Sync"
-                class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer">
-                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
-                <span id="sync-label">Connecting...</span>
-              </button>
-            </div>
-            <p class="text-xs text-zinc-400 mt-0.5">
-              Check off chapters as you finish. Tap <span class="text-rose-400 font-medium">Didn't Finish</span> on any block to auto-reschedule.
-            </p>
+      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3.5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <!-- Brand -->
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+              </svg>
+            </span>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Finals Command Center</h1>
           </div>
 
-          <!-- Compact Header Actions -->
+          <!-- Clean Header Actions -->
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" id="btn-progress-toggle" onclick="toggleProgressPanel()"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 transition">
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 transition">
               <span id="progress-toggle-label">Progress (0%)</span>
               <svg id="progress-chevron" class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -82,32 +71,41 @@
             </button>
 
             <button type="button" onclick="openAddModal()"
-              class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition">
+              class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition">
               <span>+ Add</span>
             </button>
 
+            <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks without touching finished blocks"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Rebalance</span>
+            </button>
+
             <button type="button" id="btn-undo" onclick="undoLastAction()" disabled
-              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
               </svg>
               Undo
             </button>
 
-            <button type="button" onclick="copyStatusSummary()"
-              class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition">
-              Copy Status
+            <button type="button" onclick="openResetModal()"
+              class="px-2.5 py-1.5 text-xs font-medium rounded-xl bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
+              Plan / Reset
             </button>
 
-            <button type="button" onclick="openResetModal()"
-              class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-rose-400 border border-zinc-800 hover:bg-rose-950/40 hover:border-rose-900/50 transition">
-              Plan / Reset
+            <button type="button" id="sync-status" onclick="openAccountModal()" title="Account & Cloud Sync"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-zinc-900 text-zinc-200 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 transition cursor-pointer">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-zinc-500 shrink-0"></span>
+              <span id="sync-label">Sign In</span>
             </button>
           </div>
         </div>
 
         <!-- Collapsible Subject Progress Panel -->
-        <div id="progress-panel" class="hidden mt-3 pt-3 border-t border-zinc-800/80">
+        <div id="progress-panel" class="hidden mt-3.5 pt-3.5 border-t border-zinc-800/80">
           <div id="progress-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
         </div>
       </div>
@@ -159,16 +157,7 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-2.5 ml-auto">
-          <span id="overall-summary-text" class="text-xs text-zinc-400">0 of 0 completed (0%)</span>
-          <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks without touching finished blocks"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            Rebalance
-          </button>
-        </div>
+        <span id="overall-summary-text" class="text-xs font-medium text-zinc-400 ml-auto">0 of 0 completed (0%)</span>
       </div>
 
       <!-- Schedule View -->
@@ -384,7 +373,7 @@
         </span>
         <div>
           <h2 class="text-lg font-bold text-white leading-tight">Finals Command Center</h2>
-          <p class="text-xs text-zinc-400">Adaptive Night-Owl Study Scheduler</p>
+          <p class="text-xs text-zinc-400">Adaptive Study Scheduler</p>
         </div>
       </div>
 
@@ -443,6 +432,14 @@
           Sign In
         </button>
       </form>
+
+      <!-- Preview / Offline Fallback -->
+      <div class="mt-4 pt-3.5 border-t border-zinc-800/80 text-center">
+        <button type="button" onclick="continueOfflineMode()"
+          class="w-full py-2 text-xs font-medium rounded-xl bg-zinc-950 text-zinc-400 border border-zinc-800 hover:text-zinc-200 hover:border-zinc-700 transition">
+          Continue Locally (Preview / Offline)
+        </button>
+      </div>
     </div>
   </div>
 
@@ -757,6 +754,7 @@
     let editingItemId = null;
     let selectedStudyCategory = 'New';
     let authMode = 'signin';
+    let isOfflineMode = false;
 
     let firebaseApp = null;
     let auth = null;
@@ -950,14 +948,20 @@
     function setSyncBadge(status, label) {
       const dot = document.getElementById('sync-dot');
       const text = document.getElementById('sync-label');
+      const btn = document.getElementById('sync-status');
       if (!dot || !text) return;
 
-      dot.className = 'w-1.5 h-1.5 rounded-full ' + (
+      dot.className = 'w-2 h-2 rounded-full shrink-0 ' + (
         status === 'synced' ? 'bg-emerald-400' :
         status === 'syncing' ? 'bg-amber-400 animate-pulse' :
         status === 'error' ? 'bg-rose-400' : 'bg-zinc-500'
       );
-      text.textContent = label;
+      const displayLabel =
+        status === 'synced' ? 'Account' :
+        status === 'offline' ? 'Sign In' :
+        label;
+      text.textContent = displayLabel;
+      if (btn) btn.title = `Account — ${label}`;
     }
 
     function normalizeState(raw) {
@@ -1114,11 +1118,26 @@
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
       } catch (err) {
-        console.error('Google sign-in error:', err);
-        showAuthError(err?.message || 'Google sign-in failed. Please try again.');
+        if (err?.code === 'auth/unauthorized-domain') {
+          showAuthError(
+            'Google Sign-In is restricted to your authorized live domain (abdulsamad-alhassan.github.io). In this preview window, use "Continue Locally" below or sign in with Email & Password.'
+          );
+        } else if (err?.code !== 'auth/popup-closed-by-user') {
+          console.error('Google sign-in error:', err);
+          showAuthError(err?.message || 'Google sign-in failed. Please try again.');
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
+    }
+
+    function continueOfflineMode() {
+      isOfflineMode = true;
+      showAuthError('');
+      hideAuthScreen();
+      setSyncBadge('offline', 'Local Mode');
+      render();
+      showToast('Using local preview mode (saved on this browser)', 'info');
     }
 
     async function handleEmailAuthSubmit(event) {
@@ -1247,6 +1266,7 @@
         onAuthStateChanged(auth, (user) => {
           currentUser = user || null;
           if (currentUser) {
+            isOfflineMode = false;
             hideAuthScreen();
             render();
             startCloudListener(currentUser);
@@ -1255,8 +1275,14 @@
               unsubscribeSnapshot();
               unsubscribeSnapshot = null;
             }
-            setSyncBadge('offline', 'Signed Out');
-            showAuthScreen();
+            if (isOfflineMode) {
+              setSyncBadge('offline', 'Local Mode');
+              hideAuthScreen();
+              render();
+            } else {
+              setSyncBadge('offline', 'Signed Out');
+              showAuthScreen();
+            }
           }
         });
       } catch (err) {
@@ -1914,36 +1940,6 @@
       renderArchiveView();
     }
 
-    async function copyStatusSummary() {
-      const subjects = getAllSubjects();
-      const total = state.items.length;
-      const done = state.items.filter((i) => i.done).length;
-      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-
-      const lines = [`Finals Study Status — ${done}/${total} completed (${pct}%)`];
-      Object.values(subjects).forEach((s) => {
-        const sItems = state.items.filter((i) => i.subject === s.id);
-        const sDone = sItems.filter((i) => i.done).length;
-        lines.push(`• ${s.name} (${s.short}): ${sDone}/${sItems.length}`);
-      });
-
-      const remaining = state.items.filter((i) => !i.done).slice(0, 6);
-      if (remaining.length > 0) {
-        lines.push('', 'Up Next:');
-        remaining.forEach((it) => {
-          const meta = getSlotMeta(it.slotIndex);
-          lines.push(`- [${meta.dayLabel} ${meta.slotLabel}] ${formatChapterDisplay(it)}`);
-        });
-      }
-
-      try {
-        await navigator.clipboard.writeText(lines.join('\n'));
-        showToast('Status summary copied to clipboard!', 'success');
-      } catch (e) {
-        showToast('Could not copy to clipboard', 'error');
-      }
-    }
-
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
       if (!container) return;
@@ -2541,7 +2537,6 @@
       handleAddChapterSubmit,
       deleteEditingChapter,
       undoLastAction,
-      copyStatusSummary,
       openResetModal,
       closeResetModal,
       confirmStartFresh,
@@ -2566,6 +2561,7 @@
       handleEmailAuthSubmit,
       handleSignOut,
       showAuthScreen,
+      continueOfflineMode,
     });
 
     initCloudSync();
