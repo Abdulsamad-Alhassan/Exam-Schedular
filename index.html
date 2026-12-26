@@ -106,7 +106,7 @@
           </div>
         </div>
 
-        <!-- Collapsible Subject Progress Panel (Hidden by Default for Mobile Space) -->
+        <!-- Collapsible Subject Progress Panel -->
         <div id="progress-panel" class="hidden mt-3 pt-3 border-t border-zinc-800/80">
           <div id="progress-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
         </div>
@@ -125,7 +125,7 @@
         </button>
       </div>
 
-      <!-- Active Chapter Swap Mode Banner -->
+      <!-- Active Chapter / Block Swap Mode Banner -->
       <div id="swap-banner" class="hidden sticky top-20 z-20 rounded-2xl bg-amber-950/90 backdrop-blur-md border border-amber-500/40 p-3.5 flex items-center justify-between gap-3 shadow-xl">
         <div class="flex items-center gap-2.5 min-w-0">
           <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
@@ -161,7 +161,7 @@
 
         <div class="flex items-center gap-2.5 ml-auto">
           <span id="overall-summary-text" class="text-xs text-zinc-400">0 of 0 completed (0%)</span>
-          <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks"
+          <button type="button" onclick="rebalanceRemainingSchedule()" title="Evenly distribute remaining chapters across open blocks without touching finished blocks"
             class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 hover:bg-indigo-500/25 transition">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -373,7 +373,7 @@
     </div>
   </div>
 
-  <!-- Full-Screen Sign-In / Create Account Overlay (Main Landing Page) -->
+  <!-- Full-Screen Sign-In / Create Account Overlay -->
   <div id="auth-screen" class="fixed inset-0 z-50 bg-zinc-950 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl my-auto">
       <div class="flex items-center gap-2.5 mb-2">
@@ -756,12 +756,294 @@
     let swapSourceSlot = null;
     let editingItemId = null;
     let selectedStudyCategory = 'New';
-// ... existing code ... -->
+    let authMode = 'signin';
+
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let isApplyingRemoteState = false;
+
+    /**
+     * ============================================================================
+     * HELPER UTILITIES
+     * ============================================================================
+     */
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatIsoDateShort(isoStr) {
+      if (!isoStr) return 'TBD';
+      const parts = isoStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return isoStr;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function addDaysIso(isoStr, offset) {
+      const parts = (isoStr || new Date().toISOString().slice(0, 10)).split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2] + offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatChapterDisplay(item) {
+      const num = (item.chapterNumber || '').trim();
+      const title = (item.title || '').trim();
+      if (!num) return title;
+      if (/^ch\.?\s/i.test(title)) return title;
+      return `Ch. ${num}: ${title}`;
+    }
+
+    function splitLegacyChapter(item) {
+      if (item.chapterNumber !== undefined && item.chapterNumber !== null && item.chapterNumber !== '') {
+        return { num: String(item.chapterNumber), title: String(item.title || '') };
+      }
+      const match = String(item.title || '').match(/^Ch\.?\s*([0-9A-Za-z–\-]+)\s*[:\-]\s*(.+)$/i);
+      if (match) {
+        return { num: match[1].trim(), title: match[2].trim() };
+      }
+      return { num: '', title: String(item.title || '') };
+    }
+
+    function getAllSubjects() {
+      const base = state.planMode === 'fresh' ? {} : { ...DEFAULT_SUBJECTS };
+      const custom = state.customSubjects || {};
+      const merged = { ...base, ...custom };
+
+      // Recompute deadlineSlot dynamically for custom/fresh courses
+      const days = getScheduleDays(merged);
+      const studySlots = [];
+      days.forEach((day) => {
+        day.slots.forEach((s) => {
+          if (s.type === 'study') {
+            studySlots.push({ index: s.index, fullIso: day.fullIso });
+          }
+        });
+      });
+
+      Object.values(merged).forEach((subj) => {
+        if (subj.examIso && studySlots.length > 0) {
+          const beforeExam = studySlots.filter((s) => s.fullIso < subj.examIso);
+          if (beforeExam.length > 0) {
+            subj.deadlineSlot = beforeExam[beforeExam.length - 1].index;
+          } else {
+            subj.deadlineSlot = studySlots[studySlots.length - 1].index;
+          }
+        } else if (typeof subj.deadlineSlot !== 'number') {
+          subj.deadlineSlot = studySlots.length > 0 ? studySlots[studySlots.length - 1].index : 19;
+        }
+      });
+
+      return merged;
+    }
+
+    function getScheduleDays(subjectsOverride) {
+      if (state.planMode !== 'fresh') {
+        return SAMPLE_SCHEDULE_DAYS;
+      }
+
+      const subjects = subjectsOverride || (state.customSubjects || {});
+      const startIso = state.startDate || new Date().toISOString().slice(0, 10);
+      const count = Math.max(3, Math.min(21, parseInt(state.numDays, 10) || 9));
+      const days = [];
+      let slotCounter = 0;
+
+      for (let i = 0; i < count; i++) {
+        const fullIso = addDaysIso(startIso, i);
+        const examCourses = Object.values(subjects).filter((s) => s.examIso === fullIso);
+        const label = formatIsoDateShort(fullIso);
+
+        if (examCourses.length > 0) {
+          const primary = examCourses[0];
+          const slots = [
+            { type: 'exam', subject: primary.id, label: 'EXAM', time: `${primary.name} Final` },
+            { type: 'rest', label: 'Recovery', time: 'Nap, Eat & Decompress' },
+          ];
+          if (i < count - 1) {
+            slots.push({ type: 'study', index: slotCounter++, label: 'Block 3', time: '10:00 PM – 12:00 AM' });
+          }
+          days.push({
+            iso: fullIso.slice(5),
+            fullIso,
+            label,
+            tag: `${primary.short} EXAM DAY`,
+            examSubject: primary.id,
+            slots,
+          });
+        } else {
+          const nextIso = addDaysIso(fullIso, 1);
+          const nextExams = Object.values(subjects).filter((s) => s.examIso === nextIso);
+          days.push({
+            iso: fullIso.slice(5),
+            fullIso,
+            label,
+            tag: nextExams.length > 0 ? `${nextExams[0].short} Final Prep` : `Study Day ${i + 1}`,
+            slots: [
+              { type: 'study', index: slotCounter++, label: 'Block 1', time: '2:00 – 4:30 PM' },
+              { type: 'study', index: slotCounter++, label: 'Block 2', time: '6:00 – 8:30 PM' },
+              {
+                type: 'study',
+                index: slotCounter++,
+                label: 'Block 3',
+                time: nextExams.length > 0 ? '9:30 – 11:00 PM (Sleep Early)' : '10:00 PM – 12:30 AM',
+              },
+            ],
+          });
+        }
+      }
+      return days;
+    }
+
+    function getAllStudySlotIndices() {
+      const indices = [];
+      getScheduleDays().forEach((day) => {
+        day.slots.forEach((slot) => {
+          if (slot.type === 'study') indices.push(Number(slot.index));
+        });
+      });
+      return indices;
+    }
+
+    function getSlotMeta(slotIndex) {
+      const idx = Number(slotIndex);
+      const days = getScheduleDays();
+      for (const day of days) {
+        for (const slot of day.slots) {
+          if (slot.type === 'study' && Number(slot.index) === idx) {
+            return { dayLabel: day.label, slotLabel: slot.label, time: slot.time, fullIso: day.fullIso };
+          }
+        }
+      }
+      return { dayLabel: 'Scheduled', slotLabel: `Block`, time: '', fullIso: '' };
+    }
+
+    /**
+     * Returns true if a study block has at least one chapter AND every chapter in it is completed.
+     * Completed blocks are hidden from Schedule View and protected from Rebalance / Auto-Place.
+     */
+    function isSlotDone(slotIndex) {
+      const idx = Number(slotIndex);
+      const items = state.items.filter((it) => Number(it.slotIndex) === idx);
+      return items.length > 0 && items.every((it) => it.done);
+    }
+
+    function isSlotSkipped(slotIndex) {
+      const idx = Number(slotIndex);
+      return (state.skippedSlots || []).map(Number).includes(idx);
+    }
+
+    /**
+     * ============================================================================
+     * PERSISTENCE (LOCAL STORAGE + FIRESTORE CLOUD SYNC)
+     * ============================================================================
+     */
+    function setSyncBadge(status, label) {
+      const dot = document.getElementById('sync-dot');
+      const text = document.getElementById('sync-label');
+      if (!dot || !text) return;
+
+      dot.className = 'w-1.5 h-1.5 rounded-full ' + (
+        status === 'synced' ? 'bg-emerald-400' :
+        status === 'syncing' ? 'bg-amber-400 animate-pulse' :
+        status === 'error' ? 'bg-rose-400' : 'bg-zinc-500'
+      );
+      text.textContent = label;
+    }
+
+    function normalizeState(raw) {
+      const base = raw && raw.planMode === 'fresh'
+        ? createFreshEmptyState(raw.startDate, raw.numDays)
+        : createSampleState();
+
+      if (!raw || typeof raw !== 'object') return base;
+
+      return {
+        planMode: raw.planMode === 'fresh' ? 'fresh' : 'sample',
+        startDate: raw.startDate || base.startDate,
+        numDays: raw.numDays || base.numDays,
+        items: Array.isArray(raw.items)
+          ? raw.items.map((it) => ({
+              ...it,
+              id: String(it.id),
+              slotIndex: Number(it.slotIndex ?? 0),
+              done: Boolean(it.done),
+              weight: Number(it.weight ?? 1.0),
+              order: Number(it.order ?? 1),
+            }))
+          : base.items,
+        customSubjects: raw.customSubjects && typeof raw.customSubjects === 'object' ? raw.customSubjects : {},
+        skippedSlots: Array.isArray(raw.skippedSlots) ? [...new Set(raw.skippedSlots.map(Number))] : [],
+        currentView: ['schedule', 'checklist', 'archive'].includes(raw.currentView) ? raw.currentView : 'schedule',
+        lastRescheduleInfo: raw.lastRescheduleInfo || null,
+        lastSelectedCourse: raw.lastSelectedCourse || null,
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw) {
+          state = normalizeState(JSON.parse(raw));
+        }
+      } catch (e) {
+        console.warn('Could not load localStorage state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('localStorage write failed:', e);
+      }
+
+      if (db && currentUser && !isApplyingRemoteState) {
+        setSyncBadge('syncing', 'Saving...');
+        const userDocRef = doc(db, 'artifacts', APP_ID, 'users', currentUser.uid, 'scheduler', 'state');
+        setDoc(
+          userDocRef,
+          {
+            payload: JSON.stringify(state),
+            updatedAt: Date.now(),
+          },
+          { merge: true }
+        )
+          .then(() => {
+            setSyncBadge('synced', 'Cloud Synced');
+          })
+          .catch((err) => {
+            console.error('Firestore save error:', err);
+            setSyncBadge('error', 'Sync Error');
+          });
+      }
+    }
+
+    function pushUndoSnapshot() {
+      historyStack.push(JSON.stringify(state));
+      if (historyStack.length > 25) historyStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btn-undo');
+      if (btn) btn.disabled = historyStack.length === 0;
+    }
+
     function undoLastAction() {
       if (historyStack.length === 0) return;
       const prev = historyStack.pop();
       try {
-        state = JSON.parse(prev);
+        state = normalizeState(JSON.parse(prev));
         swapSourceId = null;
         swapSourceSlot = null;
         saveState();
@@ -771,7 +1053,482 @@
         console.error('Undo failed:', e);
       }
     }
-// ... existing code ... -->
+
+    /**
+     * ============================================================================
+     * FIREBASE AUTHENTICATION & REAL-TIME SYNC
+     * ============================================================================
+     */
+    function showAuthScreen() {
+      document.getElementById('auth-screen')?.classList.remove('hidden');
+      document.getElementById('app-shell')?.classList.add('hidden');
+    }
+
+    function hideAuthScreen() {
+      document.getElementById('auth-screen')?.classList.add('hidden');
+      document.getElementById('app-shell')?.classList.remove('hidden');
+    }
+
+    function showAuthError(msg) {
+      const box = document.getElementById('auth-error');
+      if (!box) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+      } else {
+        box.classList.remove('hidden');
+        box.textContent = msg;
+      }
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode === 'signup' ? 'signup' : 'signin';
+      const tabSignin = document.getElementById('auth-tab-signin');
+      const tabSignup = document.getElementById('auth-tab-signup');
+      const submitBtn = document.getElementById('btn-auth-submit');
+      const pwInput = document.getElementById('auth-password');
+
+      if (authMode === 'signin') {
+        tabSignin.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabSignup.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Sign In';
+        if (pwInput) pwInput.autocomplete = 'current-password';
+      } else {
+        tabSignup.className = 'py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition';
+        tabSignin.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        submitBtn.textContent = 'Create Account';
+        if (pwInput) pwInput.autocomplete = 'new-password';
+      }
+      showAuthError('');
+    }
+
+    async function handleGoogleSignIn() {
+      if (!auth) {
+        showAuthError('Firebase Auth is not initialized.');
+        return;
+      }
+      showAuthError('');
+      const btn = document.getElementById('btn-google-signin');
+      if (btn) btn.disabled = true;
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        console.error('Google sign-in error:', err);
+        showAuthError(err?.message || 'Google sign-in failed. Please try again.');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function handleEmailAuthSubmit(event) {
+      event.preventDefault();
+      if (!auth) {
+        showAuthError('Firebase Auth is not initialized.');
+        return;
+      }
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const submitBtn = document.getElementById('btn-auth-submit');
+      showAuthError('');
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        if (authMode === 'signup') {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+      } catch (err) {
+        console.error('Email auth error:', err);
+        showAuthError(err?.message || 'Authentication failed. Please check your credentials.');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleSignOut() {
+      if (!auth) return;
+      try {
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        await signOut(auth);
+        closeAccountModal();
+        showToast('Signed out', 'info');
+      } catch (err) {
+        console.error('Sign out error:', err);
+        showToast('Could not sign out', 'error');
+      }
+    }
+
+    function openAccountModal() {
+      const emailEl = document.getElementById('account-user-email');
+      const hintEl = document.getElementById('account-sync-hint');
+      const btnSignOut = document.getElementById('btn-sign-out');
+      const btnOpenAuth = document.getElementById('btn-open-auth');
+
+      if (currentUser) {
+        emailEl.textContent = currentUser.email || currentUser.displayName || 'Signed-in User';
+        hintEl.textContent = 'Your schedule syncs automatically in real time across all your devices.';
+        btnSignOut.classList.remove('hidden');
+        btnOpenAuth.classList.add('hidden');
+      } else {
+        emailEl.textContent = 'Offline / Local Mode';
+        hintEl.textContent = 'Sign in to sync your study schedule across your phone and laptop.';
+        btnSignOut.classList.add('hidden');
+        btnOpenAuth.classList.remove('hidden');
+      }
+
+      document.getElementById('account-modal')?.classList.remove('hidden');
+    }
+
+    function closeAccountModal() {
+      document.getElementById('account-modal')?.classList.add('hidden');
+    }
+
+    function startCloudListener(user) {
+      if (!db || !user) return;
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+
+      setSyncBadge('syncing', 'Syncing...');
+      const userDocRef = doc(db, 'artifacts', APP_ID, 'users', user.uid, 'scheduler', 'state');
+
+      unsubscribeSnapshot = onSnapshot(
+        userDocRef,
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data && data.payload) {
+              try {
+                isApplyingRemoteState = true;
+                state = normalizeState(JSON.parse(data.payload));
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+                render();
+              } catch (e) {
+                console.error('Failed to parse remote state:', e);
+              } finally {
+                isApplyingRemoteState = false;
+              }
+            }
+          } else {
+            // First time for this account: upload current local/sample state
+            saveState();
+          }
+          setSyncBadge('synced', 'Cloud Synced');
+        },
+        (err) => {
+          console.error('Firestore listener error:', err);
+          setSyncBadge('error', 'Local Only');
+        }
+      );
+    }
+
+    async function initCloudSync() {
+      loadLocalState();
+      try {
+        firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+
+        // If preview container injected a custom auth token, use it automatically
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          try {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } catch (tokenErr) {
+            console.warn('Custom token sign-in skipped:', tokenErr);
+          }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user || null;
+          if (currentUser) {
+            hideAuthScreen();
+            render();
+            startCloudListener(currentUser);
+          } else {
+            if (unsubscribeSnapshot) {
+              unsubscribeSnapshot();
+              unsubscribeSnapshot = null;
+            }
+            setSyncBadge('offline', 'Signed Out');
+            showAuthScreen();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase initialization failed, falling back to local mode:', err);
+        setSyncBadge('error', 'Local Mode');
+        hideAuthScreen();
+        render();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * GLOBAL LOAD-BALANCED RESCHEDULING (WATER-FILLING)
+     * Protects previously completed blocks and skipped blocks.
+     * ============================================================================
+     */
+    function getEffectiveItemLoad(item) {
+      const base = Number(item.weight) || 1.0;
+      // Floor at 0.85 so lightweight revision items don't pile 5-per-block
+      return Math.max(base, 0.85);
+    }
+
+    function getCategoryPriority(category) {
+      if (category === 'New') return 0;
+      if (category === 'Revision') return 1;
+      return 2; // Practice
+    }
+
+    function runGlobalWaterFillingReschedule(minSlotIndex = 0) {
+      const subjects = getAllSubjects();
+      const allSlots = getAllStudySlotIndices();
+
+      // Open slots: >= minSlotIndex, not skipped, and NOT already finished (done blocks are protected)
+      const openSlots = allSlots.filter(
+        (idx) => idx >= Number(minSlotIndex) && !isSlotSkipped(idx) && !isSlotDone(idx)
+      );
+
+      if (openSlots.length === 0) {
+        return { movedCount: 0, overflowCount: 0 };
+      }
+
+      // Track existing load in each open slot from any already-done items inside partially done blocks
+      const slotLoad = {};
+      const slotCount = {};
+      openSlots.forEach((idx) => {
+        slotLoad[idx] = 0;
+        slotCount[idx] = 0;
+      });
+
+      state.items.forEach((it) => {
+        const sIdx = Number(it.slotIndex);
+        if (it.done && slotLoad[sIdx] !== undefined) {
+          slotLoad[sIdx] += getEffectiveItemLoad(it);
+          slotCount[sIdx] += 1;
+        }
+      });
+
+      // Collect all incomplete items that are in movable slots (anything not done)
+      const remainingItems = state.items.filter((it) => !it.done);
+      if (remainingItems.length === 0) {
+        return { movedCount: 0, overflowCount: 0 };
+      }
+
+      // Group remaining items by subject, ordered by earliest exam deadline first
+      const subjectIds = [...new Set(remainingItems.map((it) => it.subject))].sort((a, b) => {
+        const da = subjects[a]?.deadlineSlot ?? 999;
+        const dbSlot = subjects[b]?.deadlineSlot ?? 999;
+        return da - dbSlot;
+      });
+
+      let movedCount = 0;
+      let overflowCount = 0;
+
+      subjectIds.forEach((subjId) => {
+        const subj = subjects[subjId];
+        const deadline = subj ? Number(subj.deadlineSlot) : openSlots[openSlots.length - 1];
+
+        const subjItems = remainingItems
+          .filter((it) => it.subject === subjId)
+          .sort((a, b) => {
+            const pa = getCategoryPriority(a.category);
+            const pb = getCategoryPriority(b.category);
+            if (pa !== pb) return pa - pb;
+            return (Number(a.order) || 0) - (Number(b.order) || 0);
+          });
+
+        // Candidate slots before or on this course's exam deadline
+        let candidateSlots = openSlots.filter((idx) => idx <= deadline);
+        if (candidateSlots.length === 0) {
+          candidateSlots = [...openSlots];
+          overflowCount += subjItems.length;
+        }
+
+        // First assign counts per slot using global water-filling (lightest slot first)
+        const assignedSlots = [];
+        const tempLoad = { ...slotLoad };
+        const tempCount = { ...slotCount };
+
+        subjItems.forEach((item) => {
+          const itemLoad = getEffectiveItemLoad(item);
+          let bestSlot = candidateSlots[0];
+          let bestScore = Infinity;
+
+          for (const idx of candidateSlots) {
+            // Prefer lighter blocks; add count penalty so chapters spread evenly across blocks
+            // Slight preference for later exclusive slots when loads tie so earlier-exam courses aren't crowded
+            const score = tempLoad[idx] + tempCount[idx] * 0.45;
+            if (score < bestScore - 0.001) {
+              bestScore = score;
+              bestSlot = idx;
+            }
+          }
+
+          assignedSlots.push(bestSlot);
+          tempLoad[bestSlot] += itemLoad;
+          tempCount[bestSlot] += 1;
+        });
+
+        // Sort chosen slots chronologically so New -> Revision -> Practice stays in logical order!
+        assignedSlots.sort((a, b) => a - b);
+
+        subjItems.forEach((item, i) => {
+          const newSlot = assignedSlots[i];
+          if (Number(item.slotIndex) !== Number(newSlot)) {
+            movedCount += 1;
+          }
+          item.slotIndex = Number(newSlot);
+          slotLoad[newSlot] += getEffectiveItemLoad(item);
+          slotCount[newSlot] += 1;
+        });
+      });
+
+      return { movedCount, overflowCount };
+    }
+
+    function findBestSlotForNewChapter(subjectId, category) {
+      const subjects = getAllSubjects();
+      const subj = subjects[subjectId];
+      const allSlots = getAllStudySlotIndices();
+      const openSlots = allSlots.filter((idx) => !isSlotSkipped(idx) && !isSlotDone(idx));
+
+      if (openSlots.length === 0) return allSlots[0] ?? 0;
+
+      const deadline = subj ? Number(subj.deadlineSlot) : openSlots[openSlots.length - 1];
+      let candidates = openSlots.filter((idx) => idx <= deadline);
+      if (candidates.length === 0) candidates = openSlots;
+
+      // Pick the candidate slot with the lowest combined load + item count
+      let bestSlot = candidates[0];
+      let bestScore = Infinity;
+
+      candidates.forEach((idx, pos) => {
+        const itemsInSlot = state.items.filter((it) => Number(it.slotIndex) === idx);
+        const load = itemsInSlot.reduce((acc, it) => acc + getEffectiveItemLoad(it), 0);
+        // Gentle bias: New earlier, Practice later
+        const posRatio = candidates.length > 1 ? pos / (candidates.length - 1) : 0;
+        const categoryBias = category === 'New' ? posRatio * 0.35 : category === 'Practice' ? (1 - posRatio) * 0.35 : 0;
+        const score = load + itemsInSlot.length * 0.45 + categoryBias;
+
+        if (score < bestScore) {
+          bestScore = score;
+          bestSlot = idx;
+        }
+      });
+
+      return bestSlot;
+    }
+
+    function rebalanceRemainingSchedule() {
+      const openRemaining = state.items.filter((it) => !it.done);
+      if (openRemaining.length === 0) {
+        showToast('All chapters are already completed!', 'info');
+        return;
+      }
+
+      pushUndoSnapshot();
+      const { movedCount } = runGlobalWaterFillingReschedule(0);
+      state.lastRescheduleInfo = `Rebalanced remaining chapters evenly across open blocks without touching finished blocks.`;
+      saveState();
+      render();
+      showToast(
+        movedCount > 0 ? `Rebalanced ${movedCount} chapter${movedCount === 1 ? '' : 's'} evenly!` : 'Schedule is already balanced!',
+        'success'
+      );
+    }
+
+    /**
+     * ============================================================================
+     * CHAPTER & BLOCK ACTIONS
+     * ============================================================================
+     */
+    function toggleItemDone(itemId) {
+      const item = state.items.find((it) => String(it.id) === String(itemId));
+      if (!item) return;
+
+      pushUndoSnapshot();
+      item.done = !item.done;
+      const nowBlockDone = item.done && isSlotDone(item.slotIndex);
+      saveState();
+      render();
+
+      if (nowBlockDone) {
+        const meta = getSlotMeta(item.slotIndex);
+        showToast(`${meta.dayLabel} (${meta.slotLabel}) finished & moved to Done Blocks!`, 'success');
+      }
+    }
+
+    function toggleEntireSlot(slotIndex) {
+      const idx = Number(slotIndex);
+      const items = state.items.filter((it) => Number(it.slotIndex) === idx);
+      if (items.length === 0) return;
+
+      pushUndoSnapshot();
+      const allDone = items.every((it) => it.done);
+      items.forEach((it) => {
+        it.done = !allDone;
+      });
+      saveState();
+      render();
+
+      const meta = getSlotMeta(idx);
+      showToast(
+        !allDone ? `${meta.dayLabel} (${meta.slotLabel}) marked done & hidden!` : `${meta.dayLabel} (${meta.slotLabel}) reopened`,
+        'success'
+      );
+    }
+
+    function markSlotMissed(slotIndex) {
+      const idx = Number(slotIndex);
+      pushUndoSnapshot();
+
+      if (!isSlotSkipped(idx)) {
+        state.skippedSlots = [...(state.skippedSlots || []), idx];
+      }
+
+      const { movedCount } = runGlobalWaterFillingReschedule(0);
+      const meta = getSlotMeta(idx);
+      state.lastRescheduleInfo = `Marked ${meta.dayLabel} (${meta.slotLabel}) as missed and redistributed unfinished chapters across remaining open blocks.`;
+      saveState();
+      render();
+      showToast(`Block skipped — ${movedCount} chapter${movedCount === 1 ? '' : 's'} rescheduled`, 'info');
+    }
+
+    function restoreSkippedSlot(slotIndex) {
+      const idx = Number(slotIndex);
+      pushUndoSnapshot();
+      state.skippedSlots = (state.skippedSlots || []).map(Number).filter((s) => s !== idx);
+      saveState();
+      render();
+      showToast('Missed block restored to schedule (tap Rebalance to refill it)', 'success');
+    }
+
+    function restoreDoneSlot(slotIndex) {
+      const idx = Number(slotIndex);
+      const items = state.items.filter((it) => Number(it.slotIndex) === idx);
+      if (items.length === 0) return;
+
+      pushUndoSnapshot();
+      items.forEach((it) => {
+        it.done = false;
+      });
+      saveState();
+      render();
+      showToast('Block restored to Schedule View', 'success');
+    }
+
+    function dismissRescheduleBanner() {
+      state.lastRescheduleInfo = null;
+      saveState();
+      render();
+    }
+
     /**
      * ============================================================================
      * TAP-TO-SWAP & MOVE CHAPTERS (AND WHOLE-BLOCK SWAP)
@@ -822,7 +1579,7 @@
       src.slotIndex = Number(dst.slotIndex);
       dst.slotIndex = tempSlot;
 
-      // Also swap their array positions so intra-block swaps visually change order
+      // Also swap array order so intra-block swaps visually change order
       const srcIdx = state.items.indexOf(src);
       const dstIdx = state.items.indexOf(dst);
       state.items[srcIdx] = dst;
@@ -885,7 +1642,235 @@
       const dstMeta = getSlotMeta(dstSlot);
       showToast(`Swapped ${srcMeta.dayLabel} (${srcMeta.slotLabel}) ⇄ ${dstMeta.dayLabel} (${dstMeta.slotLabel})`, 'success');
     }
-// ... existing code ... -->
+
+    /**
+     * ============================================================================
+     * ADD / EDIT CHAPTER MODAL
+     * ============================================================================
+     */
+    function selectStudyType(category) {
+      selectedStudyCategory = ['New', 'Revision', 'Practice'].includes(category) ? category : 'New';
+      const styles = {
+        New: 'bg-indigo-500/15 border-indigo-500/60 ring-1 ring-indigo-500/40',
+        Revision: 'bg-zinc-800/80 border-zinc-400/60 ring-1 ring-zinc-400/40',
+        Practice: 'bg-amber-500/15 border-amber-500/60 ring-1 ring-amber-500/40',
+      };
+      const inactive = 'bg-zinc-950 border-zinc-800 hover:border-zinc-700';
+
+      ['New', 'Revision', 'Practice'].forEach((type) => {
+        const el = document.getElementById(`study-box-${type}`);
+        if (!el) return;
+        const active = type === selectedStudyCategory;
+        el.className = `p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 ${active ? styles[type] : inactive}`;
+        el.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
+    }
+
+    function populateCourseDropdown(preferredCourseId) {
+      const select = document.getElementById('input-course-select');
+      if (!select) return;
+      const subjects = getAllSubjects();
+      const subjectList = Object.values(subjects);
+
+      if (subjectList.length === 0) {
+        select.innerHTML = `<option value="">No courses yet — create one below</option>`;
+        if (!isAddingNewCourse) toggleNewCourseFields(true);
+        return;
+      }
+
+      select.innerHTML = subjectList
+        .map(
+          (s) =>
+            `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.short)}) — Exam: ${escapeHtml(s.examDate || 'TBD')}</option>`
+        )
+        .join('');
+
+      const sticky = preferredCourseId || state.lastSelectedCourse;
+      if (sticky && subjects[sticky]) {
+        select.value = sticky;
+      }
+    }
+
+    function toggleNewCourseFields(forceShow) {
+      const box = document.getElementById('new-course-fields');
+      const btn = document.getElementById('btn-toggle-new-course');
+      const select = document.getElementById('input-course-select');
+      if (!box || !btn) return;
+
+      isAddingNewCourse = typeof forceShow === 'boolean' ? forceShow : !isAddingNewCourse;
+      if (isAddingNewCourse) {
+        box.classList.remove('hidden');
+        btn.textContent = 'Use Existing Course';
+        if (select) select.disabled = true;
+      } else {
+        box.classList.add('hidden');
+        btn.textContent = '+ New Course';
+        if (select) select.disabled = false;
+      }
+    }
+
+    function openAddModal() {
+      editingItemId = null;
+      isAddingNewCourse = false;
+      document.getElementById('chapter-modal-title').textContent = 'Add Chapter';
+      document.getElementById('btn-chapter-submit').textContent = 'Auto-Place in Schedule';
+      document.getElementById('btn-delete-chapter').classList.add('hidden');
+      document.getElementById('input-chapter-number').value = '';
+      document.getElementById('input-chapter-title').value = '';
+      document.getElementById('input-new-course-name').value = '';
+      document.getElementById('input-new-course-short').value = '';
+      document.getElementById('input-new-course-date').value = addDaysIso(state.startDate, Math.max(2, (state.numDays || 9) - 1));
+
+      toggleNewCourseFields(false);
+      populateCourseDropdown(state.lastSelectedCourse);
+      selectStudyType('New');
+
+      document.getElementById('add-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('input-chapter-number')?.focus(), 50);
+    }
+
+    function openEditModal(itemId) {
+      const item = state.items.find((it) => String(it.id) === String(itemId));
+      if (!item) return;
+
+      editingItemId = String(item.id);
+      isAddingNewCourse = false;
+      const { num, title } = splitLegacyChapter(item);
+
+      document.getElementById('chapter-modal-title').textContent = 'Edit Chapter';
+      document.getElementById('btn-chapter-submit').textContent = 'Save Changes';
+      document.getElementById('btn-delete-chapter').classList.remove('hidden');
+      document.getElementById('input-chapter-number').value = num;
+      document.getElementById('input-chapter-title').value = title;
+
+      toggleNewCourseFields(false);
+      populateCourseDropdown(item.subject);
+      selectStudyType(item.category || 'New');
+
+      document.getElementById('add-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('input-chapter-title')?.focus(), 50);
+    }
+
+    function closeAddModal() {
+      editingItemId = null;
+      document.getElementById('add-modal')?.classList.add('hidden');
+    }
+
+    function handleAddChapterSubmit(event) {
+      event.preventDefault();
+      const chNum = document.getElementById('input-chapter-number').value.trim();
+      const title = document.getElementById('input-chapter-title').value.trim();
+      if (!title) return;
+
+      pushUndoSnapshot();
+
+      let courseId = document.getElementById('input-course-select').value;
+
+      // Create new course if toggled
+      if (isAddingNewCourse || !courseId) {
+        const cName = document.getElementById('input-new-course-name').value.trim();
+        const cShortRaw = document.getElementById('input-new-course-short').value.trim().toUpperCase();
+        const cDate = document.getElementById('input-new-course-date').value;
+
+        if (!cName) {
+          showToast('Please enter a course name', 'error');
+          return;
+        }
+
+        const cShort = cShortRaw || cName.slice(0, 4).toUpperCase();
+        const newId = `CUSTOM_${cShort}_${Date.now().toString(36)}`;
+        const paletteIndex = Object.keys(state.customSubjects || {}).length % CUSTOM_COLOR_PALETTE.length;
+
+        state.customSubjects = {
+          ...(state.customSubjects || {}),
+          [newId]: {
+            id: newId,
+            name: cName,
+            short: cShort,
+            examIso: cDate || '',
+            examDate: cDate ? formatIsoDateShort(cDate) : 'TBD',
+            color: CUSTOM_COLOR_PALETTE[paletteIndex],
+          },
+        };
+        courseId = newId;
+      }
+
+      const category = selectedStudyCategory || 'New';
+      const weight = category === 'New' ? 1.3 : category === 'Practice' ? 1.4 : 0.85;
+
+      // Sticky course choice for next add
+      state.lastSelectedCourse = courseId;
+
+      if (editingItemId) {
+        const existing = state.items.find((it) => String(it.id) === String(editingItemId));
+        if (existing) {
+          existing.chapterNumber = chNum;
+          existing.title = title;
+          existing.subject = courseId;
+          existing.category = category;
+          existing.weight = weight;
+        }
+        closeAddModal();
+        saveState();
+        render();
+        showToast('Chapter updated!', 'success');
+        return;
+      }
+
+      const maxOrder = state.items
+        .filter((it) => it.subject === courseId)
+        .reduce((m, it) => Math.max(m, Number(it.order) || 0), 0);
+
+      const targetSlot = findBestSlotForNewChapter(courseId, category);
+
+      state.items.push({
+        id: `ch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        subject: courseId,
+        chapterNumber: chNum,
+        title,
+        category,
+        weight,
+        order: maxOrder + 1,
+        slotIndex: targetSlot,
+        done: false,
+      });
+
+      closeAddModal();
+      saveState();
+      render();
+
+      const meta = getSlotMeta(targetSlot);
+      showToast(`Added to ${meta.dayLabel} (${meta.slotLabel})`, 'success');
+    }
+
+    function deleteEditingChapter() {
+      if (!editingItemId) return;
+      pushUndoSnapshot();
+      state.items = state.items.filter((it) => String(it.id) !== String(editingItemId));
+      if (String(swapSourceId) === String(editingItemId)) swapSourceId = null;
+      closeAddModal();
+      saveState();
+      render();
+      showToast('Chapter deleted', 'info');
+    }
+
+    /**
+     * ============================================================================
+     * RESET / START FRESH / HEADER UTILITIES
+     * ============================================================================
+     */
+    function openResetModal() {
+      const startInput = document.getElementById('input-fresh-start');
+      const daysInput = document.getElementById('input-fresh-days');
+      if (startInput) startInput.value = new Date().toISOString().slice(0, 10);
+      if (daysInput) daysInput.value = state.numDays || 9;
+      document.getElementById('reset-modal')?.classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal')?.classList.add('hidden');
+    }
+
     function confirmStartFresh() {
       pushUndoSnapshot();
       const startDate = document.getElementById('input-fresh-start').value;
@@ -909,7 +1894,156 @@
       render();
       showToast('Reset to sample finals plan', 'info');
     }
-// ... existing code ... -->
+
+    function toggleProgressPanel() {
+      isProgressExpanded = !isProgressExpanded;
+      const panel = document.getElementById('progress-panel');
+      const chevron = document.getElementById('progress-chevron');
+      if (panel) panel.classList.toggle('hidden', !isProgressExpanded);
+      if (chevron) chevron.classList.toggle('rotate-180', isProgressExpanded);
+    }
+
+    function switchView(viewName) {
+      state.currentView = ['schedule', 'checklist', 'archive'].includes(viewName) ? viewName : 'schedule';
+      saveState();
+      render();
+    }
+
+    function setArchiveSubTab(tabName) {
+      archiveSubTab = ['finished', 'doneBlocks', 'missed'].includes(tabName) ? tabName : 'finished';
+      renderArchiveView();
+    }
+
+    async function copyStatusSummary() {
+      const subjects = getAllSubjects();
+      const total = state.items.length;
+      const done = state.items.filter((i) => i.done).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      const lines = [`Finals Study Status — ${done}/${total} completed (${pct}%)`];
+      Object.values(subjects).forEach((s) => {
+        const sItems = state.items.filter((i) => i.subject === s.id);
+        const sDone = sItems.filter((i) => i.done).length;
+        lines.push(`• ${s.name} (${s.short}): ${sDone}/${sItems.length}`);
+      });
+
+      const remaining = state.items.filter((i) => !i.done).slice(0, 6);
+      if (remaining.length > 0) {
+        lines.push('', 'Up Next:');
+        remaining.forEach((it) => {
+          const meta = getSlotMeta(it.slotIndex);
+          lines.push(`- [${meta.dayLabel} ${meta.slotLabel}] ${formatChapterDisplay(it)}`);
+        });
+      }
+
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showToast('Status summary copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Could not copy to clipboard', 'error');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const colorClass =
+        type === 'success'
+          ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
+          : type === 'error'
+            ? 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+            : 'bg-zinc-900/95 border-zinc-700 text-zinc-200';
+
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colorClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    /**
+     * ============================================================================
+     * RENDERING FUNCTIONS
+     * ============================================================================
+     */
+    function renderCategoryBadge(category) {
+      if (category === 'New') {
+        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">New</span>`;
+      }
+      if (category === 'Practice') {
+        return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Practice</span>`;
+      }
+      return `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">Revision</span>`;
+    }
+
+    function renderProgressHeader() {
+      const subjects = getAllSubjects();
+      const total = state.items.length;
+      const done = state.items.filter((i) => i.done).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      const toggleLabel = document.getElementById('progress-toggle-label');
+      if (toggleLabel) toggleLabel.textContent = `Progress (${pct}%)`;
+
+      const summaryEl = document.getElementById('overall-summary-text');
+      if (summaryEl) summaryEl.textContent = `${done} of ${total} completed (${pct}%)`;
+
+      const cardsEl = document.getElementById('progress-cards');
+      if (!cardsEl) return;
+
+      const subjectList = Object.values(subjects);
+      if (subjectList.length === 0) {
+        cardsEl.innerHTML = `<p class="text-xs text-zinc-500 col-span-full">No courses yet. Tap <strong>+ Add</strong> to create your first course.</p>`;
+        return;
+      }
+
+      cardsEl.innerHTML = subjectList
+        .map((s) => {
+          const sItems = state.items.filter((i) => i.subject === s.id);
+          const sDone = sItems.filter((i) => i.done).length;
+          const sPct = sItems.length > 0 ? Math.round((sDone / sItems.length) * 100) : 0;
+
+          return `
+            <div class="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-full ${s.color.dot} shrink-0"></span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(s.name)}</span>
+                </div>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${s.color.badge} shrink-0">${escapeHtml(s.short)}</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-zinc-400 mb-1.5">
+                <span>Exam: ${escapeHtml(s.examDate || 'TBD')}</span>
+                <span class="font-semibold text-zinc-200">${sDone}/${sItems.length} (${sPct}%)</span>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                <div class="h-full rounded-full ${s.color.bar} transition-all duration-300" style="width: ${sPct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderRescheduleBanner() {
+      const banner = document.getElementById('reschedule-banner');
+      const text = document.getElementById('reschedule-banner-text');
+      if (!banner || !text) return;
+
+      if (state.lastRescheduleInfo) {
+        banner.classList.remove('hidden');
+        text.textContent = state.lastRescheduleInfo;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
     function renderSwapBanner() {
       const banner = document.getElementById('swap-banner');
       const text = document.getElementById('swap-banner-text');
@@ -937,12 +2071,101 @@
       banner.classList.remove('hidden');
       text.innerHTML = `Moving/Swapping <strong class="text-white">${escapeHtml(formatChapterDisplay(src))}</strong> — tap <strong>Swap Here</strong> on any chapter, or <strong>+ Move Here</strong> on another block.`;
     }
-// ... existing code ... -->
+
+    function renderTabs() {
+      const views = {
+        schedule: { tab: 'tab-schedule', section: 'view-schedule' },
+        checklist: { tab: 'tab-checklist', section: 'view-checklist' },
+        archive: { tab: 'tab-archive', section: 'view-archive' },
+      };
+
+      Object.entries(views).forEach(([key, ids]) => {
+        const tabEl = document.getElementById(ids.tab);
+        const secEl = document.getElementById(ids.section);
+        const active = state.currentView === key;
+
+        if (tabEl) {
+          tabEl.className = active
+            ? 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-white transition'
+            : 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-zinc-400 hover:text-zinc-200 transition';
+        }
+        if (secEl) {
+          secEl.classList.toggle('hidden', !active);
+        }
+      });
+
+      // Archive badge count: finished chapters + done blocks + missed blocks
+      const doneChapters = state.items.filter((i) => i.done).length;
+      const doneBlocks = getAllStudySlotIndices().filter((idx) => isSlotDone(idx)).length;
+      const missedBlocks = (state.skippedSlots || []).length;
+      const badge = document.getElementById('archive-total-count');
+      if (badge) badge.textContent = String(doneChapters + doneBlocks + missedBlocks);
+    }
+
+    function renderScheduleView() {
+      const container = document.getElementById('view-schedule');
+      if (!container) return;
+
+      const subjects = getAllSubjects();
+      const days = getScheduleDays();
+
+      // Determine the first open study block that still has incomplete chapters ("Up Next")
+      const allStudyIndices = getAllStudySlotIndices();
+      const upNextIndex = allStudyIndices.find((idx) => {
+        if (isSlotSkipped(idx) || isSlotDone(idx)) return false;
+        return state.items.some((it) => Number(it.slotIndex) === idx && !it.done);
+      });
+
+      const dayCardsHtml = days
+        .map((day) => {
+          // Hide skipped blocks and completed (done) blocks from Schedule View
+          const visibleSlots = day.slots.filter((slot) => {
+            if (slot.type !== 'study') return true;
+            return !isSlotSkipped(slot.index) && !isSlotDone(slot.index);
+          });
+
+          // If this day has no visible slots left (all study blocks done or skipped and no exam), hide the whole day card
+          const hasAnyVisibleStudy = visibleSlots.some((s) => s.type === 'study');
+          const hasExam = visibleSlots.some((s) => s.type === 'exam');
+          if (!hasAnyVisibleStudy && !hasExam) {
+            return '';
+          }
+
+          const examSubj = day.examSubject ? subjects[day.examSubject] : null;
+          const tagStyle = examSubj
+            ? examSubj.color.badge
+            : 'bg-zinc-800/80 text-zinc-300 border-zinc-700';
+
+          const slotsHtml = visibleSlots
+            .map((slot) => {
+              if (slot.type === 'exam') {
+                const s = subjects[slot.subject];
+                const examBorder = s ? s.color.badge : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+                return `
+                  <div class="rounded-xl border p-3.5 flex flex-col justify-between ${examBorder}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-extrabold uppercase tracking-wider">${escapeHtml(slot.label)}</span>
+                      <span class="text-[11px] font-semibold">Good Luck!</span>
+                    </div>
+                    <p class="text-sm font-bold text-white mt-2">${escapeHtml(slot.time)}</p>
+                  </div>
+                `;
+              }
+
+              if (slot.type === 'rest') {
+                return `
+                  <div class="rounded-xl border border-zinc-800/70 bg-zinc-950/50 p-3.5 flex flex-col justify-center">
+                    <span class="text-xs font-semibold text-zinc-400">${escapeHtml(slot.label)}</span>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(slot.time)}</p>
+                  </div>
+                `;
+              }
+
               // Study block
               const items = state.items.filter((it) => Number(it.slotIndex) === Number(slot.index));
-              const isUpNext = slot.index === upNextIndex;
+              const isUpNext = Number(slot.index) === Number(upNextIndex);
               const subjIds = [...new Set(items.map((it) => it.subject))];
-              const isBlockSwapSrc = swapSourceSlot === slot.index;
+              const isBlockSwapSrc = swapSourceSlot === Number(slot.index);
               const swapSrcItem = swapSourceId
                 ? state.items.find((it) => String(it.id) === String(swapSourceId))
                 : null;
@@ -1059,7 +2282,270 @@
                   ${footerActions}
                 </div>
               `;
-// ... existing code ... -->
+            })
+            .join('');
+
+          return `
+            <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-4">
+              <div class="flex flex-wrap items-center gap-2 mb-3">
+                <h2 class="text-sm sm:text-base font-bold text-white">${escapeHtml(day.label)}</h2>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${tagStyle}">${escapeHtml(day.tag)}</span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                ${slotsHtml}
+              </div>
+            </div>
+          `;
+        })
+        .filter(Boolean)
+        .join('');
+
+      container.innerHTML =
+        dayCardsHtml ||
+        `
+          <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-8 text-center space-y-2">
+            <p class="text-sm font-semibold text-white">All study blocks are finished or hidden!</p>
+            <p class="text-xs text-zinc-400">Check <strong>Finished &amp; Missed</strong> to view or restore completed blocks, or tap <strong>+ Add</strong> to add new chapters.</p>
+          </div>
+        `;
+    }
+
+    function renderChecklistView() {
+      const container = document.getElementById('view-checklist');
+      if (!container) return;
+
+      const subjects = getAllSubjects();
+      const subjectList = Object.values(subjects);
+
+      if (subjectList.length === 0) {
+        container.innerHTML = `
+          <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-8 text-center space-y-2">
+            <p class="text-sm font-semibold text-white">No courses added yet</p>
+            <p class="text-xs text-zinc-400">Tap <strong>+ Add</strong> at the top to create your first course and chapter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = subjectList
+        .map((s) => {
+          const items = state.items.filter((it) => it.subject === s.id);
+          const doneCount = items.filter((it) => it.done).length;
+
+          const rowsHtml =
+            items.length === 0
+              ? `<p class="text-xs text-zinc-500 py-2">No chapters in this course yet.</p>`
+              : items
+                  .map((item) => {
+                    const meta = getSlotMeta(item.slotIndex);
+                    const isSwapSrc = String(swapSourceId) === String(item.id);
+                    const rowBorder = isSwapSrc
+                      ? 'bg-amber-500/15 border-amber-500/50'
+                      : 'bg-zinc-950/70 border-zinc-800/80 hover:border-zinc-700';
+
+                    const swapBtn = isSwapSrc
+                      ? `<button type="button" onclick="cancelSwap()" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500/25 text-amber-200">Selected</button>`
+                      : swapSourceId
+                        ? `<button type="button" onclick="completeSwap('${item.id}')" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-amber-500 text-zinc-950 hover:bg-amber-400 transition">Swap Here</button>`
+                        : `<button type="button" onclick="startSwap('${item.id}')" title="Swap chapter position"
+                            class="p-1.5 rounded-lg text-zinc-500 hover:text-amber-300 hover:bg-zinc-800 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                            </svg>
+                          </button>`;
+
+                    return `
+                      <div class="flex items-center gap-3 p-2.5 rounded-xl border transition ${rowBorder}">
+                        <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleItemDone('${item.id}')"
+                          class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-indigo-500 focus:ring-indigo-500/40 cursor-pointer shrink-0" />
+                        <div onclick="openEditModal('${item.id}')" class="min-w-0 flex-1 cursor-pointer group" title="Click to edit chapter">
+                          <p class="text-xs font-medium ${item.done ? 'line-through text-zinc-500' : 'text-zinc-100 group-hover:text-emerald-300'} transition">
+                            ${escapeHtml(formatChapterDisplay(item))}
+                          </p>
+                          <div class="flex flex-wrap items-center gap-2 mt-1">
+                            ${renderCategoryBadge(item.category)}
+                            <span class="text-[10px] text-zinc-400">${escapeHtml(meta.dayLabel)} • ${escapeHtml(meta.slotLabel)}</span>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" onclick="openEditModal('${item.id}')" title="Edit chapter"
+                            class="p-1.5 rounded-lg text-zinc-500 hover:text-emerald-300 hover:bg-zinc-800 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          </button>
+                          ${swapBtn}
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('');
+
+          return `
+            <div class="rounded-2xl bg-zinc-900/60 border border-zinc-800/80 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full ${s.color.dot}"></span>
+                  <h3 class="text-sm font-bold text-white">${escapeHtml(s.name)}</h3>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${s.color.badge}">${escapeHtml(s.short)}</span>
+                </div>
+                <span class="text-xs text-zinc-400">${doneCount}/${items.length} done • Exam: ${escapeHtml(s.examDate || 'TBD')}</span>
+              </div>
+              <p class="text-[11px] text-zinc-500">Tap any chapter to edit its number, title, course, or study type.</p>
+              <div class="space-y-2">${rowsHtml}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderArchiveView() {
+      const container = document.getElementById('view-archive');
+      if (!container) return;
+
+      const subjects = getAllSubjects();
+      const finishedItems = state.items.filter((it) => it.done);
+      const doneBlockIndices = getAllStudySlotIndices().filter((idx) => isSlotDone(idx));
+      const missedBlockIndices = (state.skippedSlots || []).map(Number).sort((a, b) => a - b);
+
+      const subTabsHtml = `
+        <div class="inline-flex flex-wrap p-1 rounded-xl bg-zinc-900 border border-zinc-800 gap-1">
+          <button type="button" onclick="setArchiveSubTab('finished')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${archiveSubTab === 'finished' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'}">
+            Finished Chapters (${finishedItems.length})
+          </button>
+          <button type="button" onclick="setArchiveSubTab('doneBlocks')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${archiveSubTab === 'doneBlocks' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'}">
+            Done Blocks (${doneBlockIndices.length})
+          </button>
+          <button type="button" onclick="setArchiveSubTab('missed')"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg transition ${archiveSubTab === 'missed' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:text-zinc-200'}">
+            Missed Blocks (${missedBlockIndices.length})
+          </button>
+        </div>
+      `;
+
+      let contentHtml = '';
+
+      if (archiveSubTab === 'finished') {
+        contentHtml =
+          finishedItems.length === 0
+            ? `<div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-6 text-center text-xs text-zinc-400">No finished chapters yet. Check off chapters as you study!</div>`
+            : `<div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-4 space-y-2">
+                ${finishedItems
+                  .map((item) => {
+                    const s = subjects[item.subject];
+                    const meta = getSlotMeta(item.slotIndex);
+                    return `
+                      <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800/80">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <input type="checkbox" checked onchange="toggleItemDone('${item.id}')"
+                            class="w-4 h-4 rounded border-zinc-700 bg-zinc-900 text-emerald-500 cursor-pointer shrink-0" />
+                          <div class="min-w-0">
+                            <p class="text-xs text-zinc-300 line-through">${escapeHtml(formatChapterDisplay(item))}</p>
+                            <p class="text-[10px] text-zinc-500 mt-0.5">${s ? escapeHtml(s.short) + ' • ' : ''}${escapeHtml(meta.dayLabel)} (${escapeHtml(meta.slotLabel)})</p>
+                          </div>
+                        </div>
+                        <button type="button" onclick="toggleItemDone('${item.id}')"
+                          class="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-zinc-800 text-zinc-300 hover:bg-zinc-700 transition shrink-0">
+                          Uncheck
+                        </button>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`;
+      } else if (archiveSubTab === 'doneBlocks') {
+        contentHtml =
+          doneBlockIndices.length === 0
+            ? `<div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-6 text-center text-xs text-zinc-400">No completed blocks yet. When every chapter in a block is done, the block automatically moves here.</div>`
+            : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${doneBlockIndices
+                  .map((idx) => {
+                    const meta = getSlotMeta(idx);
+                    const items = state.items.filter((it) => Number(it.slotIndex) === idx);
+                    return `
+                      <div class="rounded-2xl bg-emerald-950/15 border border-emerald-500/25 p-4 flex flex-col justify-between gap-3">
+                        <div>
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-emerald-300">${escapeHtml(meta.dayLabel)} — ${escapeHtml(meta.slotLabel)}</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Done</span>
+                          </div>
+                          <p class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(meta.time)}</p>
+                          <ul class="mt-2.5 space-y-1">
+                            ${items.map((it) => `<li class="text-xs text-zinc-300">✓ ${escapeHtml(formatChapterDisplay(it))}</li>`).join('')}
+                          </ul>
+                        </div>
+                        <button type="button" onclick="restoreDoneSlot(${idx})"
+                          class="self-start px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition">
+                          Restore Block
+                        </button>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`;
+      } else {
+        contentHtml =
+          missedBlockIndices.length === 0
+            ? `<div class="rounded-2xl bg-zinc-900/60 border border-zinc-800 p-6 text-center text-xs text-zinc-400">No missed blocks! You're right on track.</div>`
+            : `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${missedBlockIndices
+                  .map((idx) => {
+                    const meta = getSlotMeta(idx);
+                    return `
+                      <div class="rounded-2xl bg-rose-950/15 border border-rose-500/25 p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p class="text-xs font-bold text-rose-300">${escapeHtml(meta.dayLabel)} — ${escapeHtml(meta.slotLabel)}</p>
+                          <p class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(meta.time)}</p>
+                        </div>
+                        <button type="button" onclick="restoreSkippedSlot(${idx})"
+                          class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-zinc-800 text-zinc-200 hover:bg-zinc-700 transition shrink-0">
+                          Restore Block
+                        </button>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`;
+      }
+
+      container.innerHTML = `<div class="space-y-4">${subTabsHtml}${contentHtml}</div>`;
+    }
+
+    function render() {
+      updateUndoButton();
+      renderProgressHeader();
+      renderRescheduleBanner();
+      renderSwapBanner();
+      renderTabs();
+      renderScheduleView();
+      renderChecklistView();
+      renderArchiveView();
+    }
+
+    /**
+     * ============================================================================
+     * EXPOSE GLOBAL HANDLERS FOR INLINE HTML EVENTS & BOOTSTRAP APP
+     * ============================================================================
+     */
+    Object.assign(window, {
+      openAccountModal,
+      closeAccountModal,
+      toggleProgressPanel,
+      openAddModal,
+      openEditModal,
+      closeAddModal,
+      toggleNewCourseFields,
+      selectStudyType,
+      handleAddChapterSubmit,
+      deleteEditingChapter,
+      undoLastAction,
+      copyStatusSummary,
+      openResetModal,
+      closeResetModal,
+      confirmStartFresh,
+      confirmReset,
       dismissRescheduleBanner,
       cancelSwap,
       startSwap,
@@ -1068,4 +2554,21 @@
       completeBlockSwap,
       moveChapterToSlot,
       switchView,
-// ... existing code ... -->
+      setArchiveSubTab,
+      rebalanceRemainingSchedule,
+      toggleItemDone,
+      toggleEntireSlot,
+      markSlotMissed,
+      restoreSkippedSlot,
+      restoreDoneSlot,
+      handleGoogleSignIn,
+      setAuthMode,
+      handleEmailAuthSubmit,
+      handleSignOut,
+      showAuthScreen,
+    });
+
+    initCloudSync();
+  </script>
+</body>
+</html>
