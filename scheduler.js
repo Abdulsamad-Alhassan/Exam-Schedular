@@ -436,6 +436,14 @@ function renderArchiveView() {
 
   container.innerHTML = subTabsHtml + bodyHtml;
 }
+window.switchView = (view) => {
+  currentView = view;
+  ["schedule", "checklist", "archive"].forEach(v => {
+    document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
+    document.getElementById(`nav-${v}`).classList.toggle("active", v === view);
+  });
+};
+
 // Actions exposed to window
 window.switchArchiveSubTab = (tab) => {
   archiveSubTab = tab;
