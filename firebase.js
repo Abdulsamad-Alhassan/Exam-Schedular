@@ -24,10 +24,16 @@ const FIREBASE_CONFIG = {
   appId: "1:574786691702:web:36ef732a09cf09821a3557"
 };
 
+const APP_ID = "finals-command-center";
+
 const app = initializeApp(FIREBASE_CONFIG);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
+
+function getUserDocRef(uid) {
+  return doc(db, "artifacts", APP_ID, "users", uid, "scheduler", "state");
+}
 
 export function listenToAuth(callback) {
   return onAuthStateChanged(auth, callback);
@@ -50,12 +56,10 @@ export async function signOutUser() {
 }
 
 export async function loadCloudState(uid) {
-  const ref = doc(db, "users", uid, "scheduler", "state");
-  const snap = await getDoc(ref);
+  const snap = await getDoc(getUserDocRef(uid));
   return snap.exists() ? snap.data() : null;
 }
 
 export async function saveCloudState(uid, stateObj) {
-  const ref = doc(db, "users", uid, "scheduler", "state");
-  await setDoc(ref, { ...stateObj, updatedAt: Date.now() });
+  await setDoc(getUserDocRef(uid), { ...stateObj, updatedAt: Date.now() });
 }
