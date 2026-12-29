@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finals Command Center</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Auth Screen / Modal -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-card auth-card">
+      <div class="modal-header">
+        <h2 id="auth-modal-title">Account & Cloud Sync</h2>
+        <button class="icon-btn" onclick="closeAuthModal()">✕</button>
+      </div>
+
+      <div id="auth-signed-in-view" class="hidden">
+        <p class="muted-text">Signed in as <strong id="auth-user-email"></strong></p>
+        <p class="sync-note">Your schedule syncs automatically across devices.</p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" onclick="closeAuthModal()">Close</button>
+          <button class="btn btn-danger" onclick="handleSignOut()">Sign Out</button>
+        </div>
+      </div>
+
+      <div id="auth-signed-out-view">
+        <button class="btn btn-google full-width" onclick="handleGoogleSignIn()">
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="divider"><span>or with email</span></div>
+
+        <div class="segmented-control">
+          <button id="tab-signin" class="seg-btn active" onclick="setAuthMode('signin')">Sign In</button>
+          <button id="tab-signup" class="seg-btn" onclick="setAuthMode('signup')">Create Account</button>
+        </div>
+
+        <div id="auth-error" class="error-banner hidden"></div>
+
+        <form id="email-auth-form" onsubmit="handleEmailAuthSubmit(event)">
+          <label class="field-label">Email</label>
+          <input id="auth-email" type="email" class="input" placeholder="you@example.com" required />
+
+          <label class="field-label">Password</label>
+          <input id="auth-password" type="password" class="input" placeholder="••••••••" minlength="6" required />
+
+          <button type="submit" id="auth-submit-btn" class="btn btn-primary full-width">Sign In</button>
+        </form>
+
+        <button class="btn btn-ghost full-width" style="margin-top: 10px;" onclick="continueLocally()">
+          Continue Locally (Offline)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand-icon">🕒</div>
+      <h1>Finals Command Center</h1>
+    </div>
+
+    <div class="header-actions">
+      <div class="dropdown-wrap">
+        <button class="btn btn-secondary" onclick="toggleProgressMenu()">
+          <span id="header-progress-text">Progress (0%)</span> ▾
+        </button>
+        <div id="progress-dropdown" class="dropdown-menu hidden"></div>
+      </div>
+
+      <button class="btn btn-emerald" onclick="openAddModal()">+ Add</button>
+      <button class="btn btn-indigo" onclick="handleRebalance()">⇄ Rebalance</button>
+      <button class="btn btn-secondary" id="undo-btn" onclick="handleUndo()" disabled>↩ Undo</button>
+      <button class="btn btn-danger-soft" onclick="handleResetPlan()">Plan / Reset</button>
+      <button class="btn btn-account" id="account-btn" onclick="openAuthModal()">
+        <span id="sync-dot" class="sync-dot offline"></span>
+        <span id="account-btn-text">Sign In</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Active Swap Banner -->
+  <div id="swap-banner" class="swap-banner hidden">
+    <div class="swap-banner-text">
+      <span class="swap-badge">⇄</span>
+      <span id="swap-banner-msg">Select a target to swap.</span>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="cancelSwap()">Cancel</button>
+  </div>
+
+  <!-- View Tabs -->
+  <nav class="view-tabs">
+    <button id="nav-schedule" class="tab-btn active" onclick="switchView('schedule')">Schedule View</button>
+    <button id="nav-checklist" class="tab-btn" onclick="switchView('checklist')">All Chapters Checklist</button>
+    <button id="nav-archive" class="tab-btn" onclick="switchView('archive')">
+      Finished & Missed <span id="archive-count" class="count-pill">0</span>
+    </button>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="container">
+    <section id="view-schedule"></section>
+    <section id="view-checklist" class="hidden"></section>
+    <section id="view-archive" class="hidden"></section>
+  </main>
+
+  <!-- Add / Edit Chapter Modal -->
+  <div id="chapter-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="chapter-modal-title">Add Chapter</h2>
+        <button class="icon-btn" onclick="closeChapterModal()">✕</button>
+      </div>
+
+      <form id="chapter-form" onsubmit="handleChapterSubmit(event)">
+        <div class="form-row">
+          <div class="col-narrow">
+            <label class="field-label">Ch. #</label>
+            <input id="input-ch-num" type="text" class="input" placeholder="e.g. 13" />
+          </div>
+          <div class="col-wide">
+            <label class="field-label">Chapter Title</label>
+            <input id="input-ch-title" type="text" class="input" placeholder="e.g., Transformers & Attention" required />
+          </div>
+        </div>
+
+        <div class="label-row">
+          <label class="field-label">Course</label>
+          <button type="button" class="link-btn" onclick="toggleNewCourseBox()">+ New Course</button>
+        </div>
+        <select id="input-ch-course" class="input"></select>
+
+        <div id="new-course-box" class="new-course-box hidden">
+          <div class="form-row">
+            <div class="col-narrow">
+              <input id="new-course-code" type="text" class="input" placeholder="Code (DL)" maxlength="6" />
+            </div>
+            <div class="col-wide">
+              <input id="new-course-name" type="text" class="input" placeholder="Course Name" />
+            </div>
+          </div>
+          <div class="form-row" style="margin-top: 8px;">
+            <div class="col-wide">
+              <input id="new-course-exam" type="date" class="input" />
+            </div>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="addNewCourse()">Save Course</button>
+          </div>
+        </div>
+
+        <label class="field-label" style="margin-top: 14px;">Study Type</label>
+        <div class="study-type-grid">
+          <button type="button" class="type-card active" data-type="new" onclick="selectStudyType('new')">
+            <span class="type-title">New Material</span>
+            <span class="type-sub">Prioritized earlier</span>
+          </button>
+          <button type="button" class="type-card" data-type="revision" onclick="selectStudyType('revision')">
+            <span class="type-title">Revision</span>
+            <span class="type-sub">Review & consolidate</span>
+          </button>
+          <button type="button" class="type-card" data-type="practice" onclick="selectStudyType('practice')">
+            <span class="type-title">Practice</span>
+            <span class="type-sub">Drills & past papers</span>
+          </button>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="delete-ch-btn" class="btn btn-danger hidden" onclick="handleDeleteChapter()">Delete</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-secondary" onclick="closeChapterModal()">Cancel</button>
+          <button type="submit" id="chapter-submit-btn" class="btn btn-emerald">Auto-Place in Schedule</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./scheduler.js"></script>
+</body>
+</html>
