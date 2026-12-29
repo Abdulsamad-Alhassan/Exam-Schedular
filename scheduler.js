@@ -694,8 +694,19 @@ listenToAuth(async (user) => {
     setSyncStatus("saving", "Syncing...");
     try {
       const cloud = await loadCloudState(user.uid);
-      if (cloud && cloud.chapters) state = cloud;
-      else await saveCloudState(user.uid, state);
+      const local = loadLocalState();
+      if (
+        local &&
+        local._migratedFromV3 &&
+        (!cloud || (cloud.chapters?.length || 0) < local.chapters.length)
+      ) {
+        state = local;
+        await saveCloudState(user.uid, state);
+      } else if (cloud && cloud.chapters) {
+        state = cloud;
+      } else {
+        await saveCloudState(user.uid, state);
+      }
       setSyncStatus("synced", "Account");
     } catch {
       setSyncStatus("offline", "Sync Error");
@@ -705,5 +716,6 @@ listenToAuth(async (user) => {
   }
   renderAll();
 });
+
 
 renderAll();
