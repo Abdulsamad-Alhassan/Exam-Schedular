@@ -69,6 +69,7 @@ let state = loadLocalState();
 let undoStack = [];
 let currentUser = null;
 let currentView = "schedule";
+let archiveSubTab = "chapters"; // "chapters" | "blocks" | "missed"
 let authMode = "signin";
 let editingChapterId = null;
 let selectedStudyType = "new";
@@ -349,59 +350,96 @@ function renderChecklistView() {
   html += renderProgressChartsHTML(state, DEFAULT_DAYS);
   container.innerHTML = html;
 }
-
 function renderArchiveView() {
   const container = document.getElementById("view-archive");
+
+  const doneChapters = state.chapters.filter(c => c.done);
   const doneSlots = [];
   DEFAULT_DAYS.forEach(d => d.slots.forEach(s => {
     if (isBlockDone(s.index)) doneSlots.push({ ...s, dayLabel: d.label });
   }));
 
-  const count = doneSlots.length + state.missedSlots.length;
-  document.getElementById("archive-count").textContent = count;
+  const totalArchiveCount = doneSlots.length + state.missedSlots.length;
+  document.getElementById("archive-count").textContent = totalArchiveCount;
 
-  let html = `<div class="checklist-group"><h3>Done Blocks (${doneSlots.length})</h3>`;
-  if (!doneSlots.length) {
-    html += `<div class="muted-text">No completed blocks yet.</div>`;
-  } else {
-    html += `<div class="blocks-grid">` + doneSlots.map(s => {
-      const items = state.chapters.filter(c => Number(c.slotIndex) === Number(s.index));
-      return `
-        <div class="block-card">
-          <div class="block-top">
-            <div><div class="block-name">${s.dayLabel} — ${s.name}</div><div class="block-time">${s.time}</div></div>
-            <button class="btn btn-secondary btn-sm" onclick="restoreDoneBlock(${s.index})">Restore</button>
+  const subTabsHtml = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <button class="tab-btn ${archiveSubTab === "chapters" ? "active" : ""}" onclick="switchArchiveSubTab('chapters')">
+        Finished Chapters <span class="count-pill">${doneChapters.length}</span>
+      </button>
+      <button class="tab-btn ${archiveSubTab === "blocks" ? "active" : ""}" onclick="switchArchiveSubTab('blocks')">
+        Done Blocks <span class="count-pill">${doneSlots.length}</span>
+      </button>
+      <button class="tab-btn ${archiveSubTab === "missed" ? "active" : ""}" onclick="switchArchiveSubTab('missed')">
+        Missed Blocks <span class="count-pill">${state.missedSlots.length}</span>
+      </button>
+    </div>
+  `;
+
+  let bodyHtml = "";
+
+  if (archiveSubTab === "chapters") {
+    bodyHtml = `<div class="checklist-group"><h3>Finished Chapters (${doneChapters.length})</h3>`;
+    if (!doneChapters.length) {
+      bodyHtml += `<div class="muted-text">No finished chapters yet.</div>`;
+    } else {
+      bodyHtml += `<div class="chapter-list">` + doneChapters.map(ch => `
+        <div class="chapter-item done" style="justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:flex-start;gap:9px;min-width:0;">
+            <input type="checkbox" checked onchange="toggleChapterDone('${ch.id}')" />
+            <div class="ch-body">
+              <div class="ch-title">${formatChapterName(ch)}</div>
+              <div class="ch-meta">
+                <span class="type-badge ${ch.type}">${ch.type}</span>
+                <span class="course-pill ${ch.course}">${ch.course}</span>
+              </div>
+            </div>
           </div>
-          <div class="chapter-list">${items.map(c => `<div class="muted-text" style="font-size:0.82rem;">✓ ${formatChapterName(c)}</div>`).join("")}</div>
-        </div>`;
-    }).join("") + `</div>`;
-  }
-  html += `</div>`;
-
-  html += `<div class="checklist-group"><h3>Missed Blocks (${state.missedSlots.length})</h3>`;
-  if (!state.missedSlots.length) {
-    html += `<div class="muted-text">No missed blocks.</div>`;
+          <button class="btn btn-secondary btn-sm" onclick="toggleChapterDone('${ch.id}')">Undo</button>
+        </div>
+      `).join("") + `</div>`;
+    }
+    bodyHtml += `</div>`;
+  } else if (archiveSubTab === "blocks") {
+    bodyHtml = `<div class="checklist-group"><h3>Done Blocks (${doneSlots.length})</h3>`;
+    if (!doneSlots.length) {
+      bodyHtml += `<div class="muted-text">No completed blocks yet.</div>`;
+    } else {
+      bodyHtml += `<div class="blocks-grid">` + doneSlots.map(s => {
+        const items = state.chapters.filter(c => Number(c.slotIndex) === Number(s.index));
+        return `
+          <div class="block-card">
+            <div class="block-top">
+              <div><div class="block-name">${s.dayLabel} — ${s.name}</div><div class="block-time">${s.time}</div></div>
+              <button class="btn btn-secondary btn-sm" onclick="restoreDoneBlock(${s.index})">Restore</button>
+            </div>
+            <div class="chapter-list">${items.map(c => `<div class="muted-text" style="font-size:0.82rem;">✓ ${formatChapterName(c)}</div>`).join("")}</div>
+          </div>`;
+      }).join("") + `</div>`;
+    }
+    bodyHtml += `</div>`;
   } else {
-    html += state.missedSlots.map(idx => {
-      const meta = getSlotMeta(idx);
-      return `<div class="chapter-item" style="justify-content:space-between;">
-        <span>${meta ? `${meta.dayLabel} — ${meta.name} (${meta.time})` : `Block ${idx}`}</span>
-        <button class="btn btn-secondary btn-sm" onclick="restoreMissedBlock(${idx})">Restore</button>
-      </div>`;
-    }).join("");
+    bodyHtml = `<div class="checklist-group"><h3>Missed Blocks (${state.missedSlots.length})</h3>`;
+    if (!state.missedSlots.length) {
+      bodyHtml += `<div class="muted-text">No missed blocks.</div>`;
+    } else {
+      bodyHtml += `<div class="chapter-list">` + state.missedSlots.map(idx => {
+        const meta = getSlotMeta(idx);
+        return `<div class="chapter-item" style="justify-content:space-between;align-items:center;">
+          <span>${meta ? `${meta.dayLabel} — ${meta.name} (${meta.time})` : `Block ${idx}`}</span>
+          <button class="btn btn-secondary btn-sm" onclick="restoreMissedBlock(${idx})">Restore</button>
+        </div>`;
+      }).join("") + `</div>`;
+    }
+    bodyHtml += `</div>`;
   }
-  html += `</div>`;
 
-  container.innerHTML = html;
+  container.innerHTML = subTabsHtml + bodyHtml;
 }
-
 // Actions exposed to window
-window.switchView = (view) => {
-  currentView = view;
-  ["schedule", "checklist", "archive"].forEach(v => {
-    document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
-    document.getElementById(`nav-${v}`).classList.toggle("active", v === view);
-  });
+window.switchArchiveSubTab = (tab) => {
+  archiveSubTab = tab;
+  renderArchiveView();
 };
 
 window.toggleProgressMenu = () => {
