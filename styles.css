@@ -31,16 +31,98 @@ body {
   position: sticky;
   top: 0;
   z-index: 40;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding: 14px 20px;
   background: rgba(11, 13, 17, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
+.header-top-row {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chevron-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+.chevron-icon.rotated {
+  transform: rotate(180deg);
+}
+.progress-panel {
+  max-width: 1120px;
+  margin: 12px auto 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.progress-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .progress-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.progress-card {
+  background: #0f1218;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 13px;
+}
+.progress-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.progress-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  min-width: 0;
+}
+.progress-card-title span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subject-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.progress-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.progress-card-pct {
+  font-size: 0.82rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.subj-dl .subject-dot, .subj-dl .prog-fill { background: var(--indigo); }
+.subj-dl .progress-card-pct { color: var(--indigo); }
+.subj-krr .subject-dot, .subj-krr .prog-fill { background: var(--emerald); }
+.subj-krr .progress-card-pct { color: var(--emerald); }
+.subj-pca .subject-dot, .subj-pca .prog-fill { background: var(--amber); }
+.subj-pca .progress-card-pct { color: var(--amber); }
+.subj-custom .subject-dot, .subj-custom .prog-fill { background: #38bdf8; }
+.subj-custom .progress-card-pct { color: #38bdf8; }
 
 .header-left { display: flex; align-items: center; gap: 10px; }
 .brand-icon {
