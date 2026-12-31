@@ -70,11 +70,12 @@ let state = loadLocalState();
 let undoStack = [];
 let currentUser = null;
 let currentView = "schedule";
-let archiveSubTab = "chapters"; // "chapters" | "blocks" | "missed" | "exams"
+let archiveSubTab = "chapters";
 let authMode = "signin";
 let editingChapterId = null;
 let selectedStudyType = "new";
-let swapState = null; // { mode: 'chapter'|'block', id: string|number }
+let swapState = null;
+let collapsedCourses = new Set();
 
 function loadLocalState() {
   try {
@@ -161,19 +162,16 @@ function getValidSlotsForCourse(courseCode) {
   return valid;
 }
 
-// Global Load-Balanced Rebalance (protects done blocks & missed blocks)
 function runRebalance() {
   pushUndo();
   const typeWeight = { new: 1.5, revision: 1.1, practice: 1.2 };
   const slotLoad = {};
   DEFAULT_DAYS.forEach(d => d.slots.forEach(s => { slotLoad[s.index] = 0; }));
 
-  // Keep done chapters fixed
   state.chapters.filter(c => c.done).forEach(c => {
     slotLoad[c.slotIndex] = (slotLoad[c.slotIndex] || 0) + (typeWeight[c.type] || 1);
   });
 
-  // Sort courses by earliest exam date
   const sortedCourses = [...state.courses].sort((a, b) => a.examDate.localeCompare(b.examDate));
 
   for (const course of sortedCourses) {
@@ -188,7 +186,6 @@ function runRebalance() {
       });
 
     for (const ch of pending) {
-      // Water-filling: pick valid slot with lowest current load
       let bestSlot = validSlots[0];
       let minLoad = Infinity;
       for (const sIdx of validSlots) {
@@ -208,7 +205,6 @@ function runRebalance() {
   showToast("Schedule rebalanced (completed blocks untouched)");
 }
 
-// Rendering
 function renderAll() {
   renderHeaderProgress();
   renderSwapBanner();
@@ -403,16 +399,25 @@ function renderChecklistView() {
   const container = document.getElementById("view-checklist");
   let html = state.courses.map(course => {
     const items = state.chapters.filter(c => c.course === course.code);
+    const doneCount = items.filter(c => c.done).length;
+    const isCollapsed = collapsedCourses.has(course.code);
+
     return `
       <div class="checklist-group">
-        <h3 style="align-items:center;gap:8px;flex-wrap:wrap;">
-          <span>${course.name} (${course.code})</span>
+        <h3 style="align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:${isCollapsed ? "0" : "10px"};">
+          <span style="display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="toggleCourseCollapse('${course.code}')">
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:2px 8px;" aria-label="Toggle course">
+              ${isCollapsed ? "▸" : "▾"}
+            </button>
+            <span>${course.name} (${course.code})</span>
+            <span class="muted-text" style="font-size:0.78rem;font-weight:500;">${doneCount}/${items.length}</span>
+          </span>
           <span style="display:flex;align-items:center;gap:8px;">
             <span class="muted-text" style="font-size:0.8rem;">Exam: ${formatShortExamDate(course.examDate)}</span>
             <button class="btn btn-danger-soft btn-sm" onclick="deleteCourse('${course.code}')">Delete Exam</button>
           </span>
         </h3>
-        <div class="chapter-list">
+        <div class="chapter-list ${isCollapsed ? "hidden" : ""}">
           ${items.length ? items.map(ch => renderChapterRow(ch, true)).join("") : `<div class="muted-text">No chapters yet.</div>`}
         </div>
       </div>`;
@@ -421,6 +426,7 @@ function renderChecklistView() {
   html += renderProgressChartsHTML(state, DEFAULT_DAYS);
   container.innerHTML = html;
 }
+
 function renderArchiveView() {
   const container = document.getElementById("view-archive");
 
@@ -536,7 +542,7 @@ function renderArchiveView() {
 
   container.innerHTML = subTabsHtml + bodyHtml;
 }
-// Actions exposed to window
+
 window.switchView = (view) => {
   currentView = view;
   ["schedule", "checklist", "archive"].forEach(v => {
@@ -548,6 +554,15 @@ window.switchView = (view) => {
 window.switchArchiveSubTab = (tab) => {
   archiveSubTab = tab;
   renderArchiveView();
+};
+
+window.toggleCourseCollapse = (courseCode) => {
+  if (collapsedCourses.has(courseCode)) {
+    collapsedCourses.delete(courseCode);
+  } else {
+    collapsedCourses.add(courseCode);
+  }
+  renderChecklistView();
 };
 
 window.toggleProgressMenu = () => {
@@ -631,6 +646,7 @@ window.deleteCourse = (courseCode) => {
   state.courses = state.courses.filter(c => c.code !== courseCode);
   state.chapters = state.chapters.filter(c => c.course !== courseCode);
   state.finishedExams = getFinishedExams().filter(c => c !== courseCode);
+  collapsedCourses.delete(courseCode);
   if (state.lastCourse === courseCode) {
     state.lastCourse = state.courses[0]?.code || "";
   }
@@ -658,7 +674,6 @@ window.handleResetPlan = () => {
   renderAll();
 };
 
-// Swap & Move
 window.startChapterSwap = (id) => { swapState = { mode: "chapter", id }; renderAll(); };
 window.startBlockSwap = (slotIndex) => { swapState = { mode: "block", id: Number(slotIndex) }; renderAll(); };
 window.cancelSwap = () => { swapState = null; renderAll(); };
@@ -709,7 +724,6 @@ window.completeBlockSwap = (targetSlot) => {
   renderAll();
 };
 
-// Add / Edit Chapter Modal
 function populateCourseDropdown(selectedCode) {
   const sel = document.getElementById("input-ch-course");
   sel.innerHTML = state.courses.map(c =>
@@ -818,7 +832,6 @@ window.handleDeleteChapter = () => {
   showToast("Chapter deleted");
 };
 
-// Auth Handlers
 window.openAuthModal = () => {
   document.getElementById("auth-error").classList.add("hidden");
   document.getElementById("auth-signed-in-view").classList.toggle("hidden", !currentUser);
@@ -873,7 +886,6 @@ window.handleSignOut = async () => {
   showToast("Signed out");
 };
 
-// Boot
 listenToAuth(async (user) => {
   currentUser = user;
   if (user) {
@@ -902,6 +914,5 @@ listenToAuth(async (user) => {
   }
   renderAll();
 });
-
 
 renderAll();
