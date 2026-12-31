@@ -57,27 +57,34 @@
 
   <!-- Sticky Header -->
   <header class="app-header">
-    <div class="header-left">
-      <div class="brand-icon">🕒</div>
-      <h1>Finals Command Center</h1>
-    </div>
-
-    <div class="header-actions">
-      <div class="dropdown-wrap">
-        <button class="btn btn-secondary" onclick="toggleProgressMenu()">
-          <span id="header-progress-text">Progress (0%)</span> ▾
-        </button>
-        <div id="progress-dropdown" class="dropdown-menu hidden"></div>
+    <div class="header-top-row">
+      <div class="header-left">
+        <div class="brand-icon">🕒</div>
+        <h1>Finals Command Center</h1>
       </div>
 
-      <button class="btn btn-emerald" onclick="openAddModal()">+ Add</button>
-      <button class="btn btn-indigo" onclick="handleRebalance()">⇄ Rebalance</button>
-      <button class="btn btn-secondary" id="undo-btn" onclick="handleUndo()" disabled>↩ Undo</button>
-      <button class="btn btn-danger-soft" onclick="handleResetPlan()">Plan / Reset</button>
-      <button class="btn btn-account" id="account-btn" onclick="openAuthModal()">
-        <span id="sync-dot" class="sync-dot offline"></span>
-        <span id="account-btn-text">Sign In</span>
-      </button>
+      <div class="header-actions">
+        <button class="btn btn-secondary" id="btn-progress-toggle" onclick="toggleProgressMenu()">
+          <span id="header-progress-text">Progress (0%)</span>
+          <svg id="progress-chevron" class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <button class="btn btn-emerald" onclick="openAddModal()">+ Add</button>
+        <button class="btn btn-indigo" onclick="handleRebalance()">⇄ Rebalance</button>
+        <button class="btn btn-secondary" id="undo-btn" onclick="handleUndo()" disabled>↩ Undo</button>
+        <button class="btn btn-danger-soft" onclick="handleResetPlan()">Plan / Reset</button>
+        <button class="btn btn-account" id="account-btn" onclick="openAuthModal()">
+          <span id="sync-dot" class="sync-dot offline"></span>
+          <span id="account-btn-text">Sign In</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Full-Width Subject Progress Panel -->
+    <div id="progress-panel" class="progress-panel hidden">
+      <div id="progress-cards" class="progress-cards-grid"></div>
     </div>
   </header>
 
