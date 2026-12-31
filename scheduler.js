@@ -282,14 +282,37 @@ function renderSwapBanner() {
   }
 }
 
+function getScheduleDaysWithCourses() {
+  const dayMap = new Map();
+  DEFAULT_DAYS.forEach(d => {
+    dayMap.set(d.date, { ...d, slots: [...d.slots] });
+  });
+
+  state.courses.forEach(course => {
+    if (!course.examDate) return;
+    if (!dayMap.has(course.examDate)) {
+      dayMap.set(course.examDate, {
+        date: course.examDate,
+        label: formatShortExamDate(course.examDate),
+        tag: `${course.code} EXAM DAY`,
+        slots: []
+      });
+    }
+  });
+
+  return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function renderScheduleView() {
   const container = document.getElementById("view-schedule");
   let html = "";
 
-  for (const day of DEFAULT_DAYS) {
+  const allDays = getScheduleDaysWithCourses();
+
+  for (const day of allDays) {
     const visibleSlots = day.slots.filter(s => !state.missedSlots.includes(s.index) && !isBlockDone(s.index));
-    const showExam = Boolean(day.examCourse && !isExamDone(day.examCourse));
-    if (!visibleSlots.length && !showExam) continue;
+    const dayExams = state.courses.filter(c => c.examDate === day.date && !isExamDone(c.code));
+    if (!visibleSlots.length && !dayExams.length) continue;
 
     html += `<div class="day-card">
       <div class="day-header">
@@ -298,14 +321,14 @@ function renderScheduleView() {
       </div>
       <div class="blocks-grid">`;
 
-    if (showExam) {
-      const c = state.courses.find(x => x.code === day.examCourse);
+    for (const c of dayExams) {
       html += `
         <div class="block-card exam-card">
-          <div class="block-top"><span class="block-name">EXAM</span><span class="course-pill ${day.examCourse}">Good Luck!</span></div>
-          <div><strong>${c ? c.name : day.examCourse} Final</strong></div>
+          <div class="block-top"><span class="block-name">EXAM</span><span class="course-pill ${c.code}">Good Luck!</span></div>
+          <div><strong>${c.name} Final</strong></div>
           <div class="block-footer" style="margin-top:auto;">
-            <button class="btn btn-emerald btn-sm" onclick="markExamDone('${day.examCourse}')">Mark Exam Done</button>
+            <button class="btn btn-emerald btn-sm" onclick="markExamDone('${c.code}')">Mark Exam Done</button>
+            <button class="btn btn-danger-soft btn-sm" onclick="deleteCourse('${c.code}')">Delete</button>
           </div>
         </div>`;
     }
@@ -382,7 +405,13 @@ function renderChecklistView() {
     const items = state.chapters.filter(c => c.course === course.code);
     return `
       <div class="checklist-group">
-        <h3><span>${course.name} (${course.code})</span><span class="muted-text" style="font-size:0.8rem;">Exam: ${course.examDate}</span></h3>
+        <h3 style="align-items:center;gap:8px;flex-wrap:wrap;">
+          <span>${course.name} (${course.code})</span>
+          <span style="display:flex;align-items:center;gap:8px;">
+            <span class="muted-text" style="font-size:0.8rem;">Exam: ${formatShortExamDate(course.examDate)}</span>
+            <button class="btn btn-danger-soft btn-sm" onclick="deleteCourse('${course.code}')">Delete Exam</button>
+          </span>
+        </h3>
         <div class="chapter-list">
           ${items.length ? items.map(ch => renderChapterRow(ch, true)).join("") : `<div class="muted-text">No chapters yet.</div>`}
         </div>
@@ -485,15 +514,18 @@ function renderArchiveView() {
     } else {
       bodyHtml += `<div class="blocks-grid">` + finishedExams.map(code => {
         const course = state.courses.find(c => c.code === code);
-        const day = DEFAULT_DAYS.find(d => d.examCourse === code);
+        const examDateLabel = course ? formatShortExamDate(course.examDate) : "";
         return `
           <div class="block-card exam-card">
             <div class="block-top">
               <div>
                 <div class="block-name">✓ ${course ? course.name : code} Final</div>
-                <div class="block-time">${day ? day.label : (course ? course.examDate : "")}</div>
+                <div class="block-time">${examDateLabel}</div>
               </div>
-              <button class="btn btn-secondary btn-sm" onclick="restoreFinishedExam('${code}')">Restore</button>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="restoreFinishedExam('${code}')">Restore</button>
+                <button class="btn btn-danger-soft btn-sm" onclick="deleteCourse('${code}')">Delete</button>
+              </div>
             </div>
             <div><span class="course-pill ${code}">${code} — Completed</span></div>
           </div>`;
@@ -588,6 +620,23 @@ window.restoreFinishedExam = (courseCode) => {
   persistState();
   renderAll();
   showToast(`${courseCode} exam restored to Schedule View`);
+};
+
+window.deleteCourse = (courseCode) => {
+  const course = state.courses.find(c => c.code === courseCode);
+  const label = course ? `${course.name} (${course.code})` : courseCode;
+  if (!confirm(`Delete ${label} and its chapters? You can still Undo.`)) return;
+
+  pushUndo();
+  state.courses = state.courses.filter(c => c.code !== courseCode);
+  state.chapters = state.chapters.filter(c => c.course !== courseCode);
+  state.finishedExams = getFinishedExams().filter(c => c !== courseCode);
+  if (state.lastCourse === courseCode) {
+    state.lastCourse = state.courses[0]?.code || "";
+  }
+  persistState();
+  renderAll();
+  showToast(`Deleted ${courseCode}`);
 };
 
 window.handleRebalance = runRebalance;
