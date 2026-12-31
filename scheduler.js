@@ -124,8 +124,72 @@ function formatChapterName(ch) {
   return ch.num ? `Ch. ${ch.num}: ${ch.title}` : ch.title;
 }
 
+function formatShortExamDate(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+function shiftIsoDate(dateStr, deltaDays) {
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d.getTime())) return dateStr;
+  d.setDate(d.getDate() + deltaDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function makeDynamicSlots(dateStr) {
+  const base = Number(dateStr.replace(/-/g, "")) * 10;
+  return [
+    { index: base + 1, name: "Block 1", time: "2:00 – 4:30 PM" },
+    { index: base + 2, name: "Block 2", time: "6:00 – 8:30 PM" },
+    { index: base + 3, name: "Block 3", time: "10:00 PM – 12:30 AM" }
+  ];
+}
+
+function getScheduleDaysWithCourses() {
+  const dayMap = new Map();
+  DEFAULT_DAYS.forEach(d => {
+    dayMap.set(d.date, { ...d, slots: [...d.slots] });
+  });
+
+  state.courses.forEach(course => {
+    if (!course.examDate) return;
+
+    if (!dayMap.has(course.examDate)) {
+      dayMap.set(course.examDate, {
+        date: course.examDate,
+        label: formatShortExamDate(course.examDate),
+        tag: `${course.code} EXAM DAY`,
+        slots: []
+      });
+    }
+
+    // Generate up to 3 prep days before custom exams outside DEFAULT_DAYS
+    const isDefaultExam = DEFAULT_DAYS.some(d => d.date === course.examDate);
+    if (!isDefaultExam && !isExamDone(course.code)) {
+      for (let offset = -3; offset <= -1; offset++) {
+        const prepDate = shiftIsoDate(course.examDate, offset);
+        if (!dayMap.has(prepDate)) {
+          dayMap.set(prepDate, {
+            date: prepDate,
+            label: formatShortExamDate(prepDate),
+            tag: `${course.code} Prep`,
+            slots: makeDynamicSlots(prepDate)
+          });
+        }
+      }
+    }
+  });
+
+  return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 function getSlotMeta(slotIndex) {
-  for (const d of DEFAULT_DAYS) {
+  for (const d of getScheduleDaysWithCourses()) {
     for (const s of d.slots) {
       if (s.index === Number(slotIndex)) return { ...s, date: d.date, dayLabel: d.label };
     }
@@ -149,8 +213,10 @@ function isExamDone(courseCode) {
 function getValidSlotsForCourse(courseCode) {
   const course = state.courses.find(c => c.code === courseCode);
   const examDate = course ? course.examDate : "2026-12-31";
+  const allDays = getScheduleDaysWithCourses();
   const valid = [];
-  for (const d of DEFAULT_DAYS) {
+
+  for (const d of allDays) {
     if (d.date < examDate) {
       for (const s of d.slots) {
         if (!state.missedSlots.includes(s.index) && !isBlockDone(s.index)) {
@@ -159,14 +225,16 @@ function getValidSlotsForCourse(courseCode) {
       }
     }
   }
+
   return valid;
 }
 
 function runRebalance() {
   pushUndo();
   const typeWeight = { new: 1.5, revision: 1.1, practice: 1.2 };
+  const allDays = getScheduleDaysWithCourses();
   const slotLoad = {};
-  DEFAULT_DAYS.forEach(d => d.slots.forEach(s => { slotLoad[s.index] = 0; }));
+  allDays.forEach(d => d.slots.forEach(s => { slotLoad[s.index] = 0; }));
 
   state.chapters.filter(c => c.done).forEach(c => {
     slotLoad[c.slotIndex] = (slotLoad[c.slotIndex] || 0) + (typeWeight[c.type] || 1);
@@ -211,13 +279,6 @@ function renderAll() {
   renderScheduleView();
   renderChecklistView();
   renderArchiveView();
-}
-
-function formatShortExamDate(dateStr) {
-  if (!dateStr) return "";
-  const d = new Date(dateStr + "T00:00:00");
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
 function getCourseThemeClass(code) {
@@ -276,27 +337,6 @@ function renderSwapBanner() {
     const meta = getSlotMeta(swapState.id);
     msg.innerHTML = `Swapping entire <strong>${meta ? `${meta.dayLabel} ${meta.name}` : "Block"}</strong> — tap <strong>Swap Block Here</strong> on another block.`;
   }
-}
-
-function getScheduleDaysWithCourses() {
-  const dayMap = new Map();
-  DEFAULT_DAYS.forEach(d => {
-    dayMap.set(d.date, { ...d, slots: [...d.slots] });
-  });
-
-  state.courses.forEach(course => {
-    if (!course.examDate) return;
-    if (!dayMap.has(course.examDate)) {
-      dayMap.set(course.examDate, {
-        date: course.examDate,
-        label: formatShortExamDate(course.examDate),
-        tag: `${course.code} EXAM DAY`,
-        slots: []
-      });
-    }
-  });
-
-  return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function renderScheduleView() {
@@ -423,7 +463,7 @@ function renderChecklistView() {
       </div>`;
   }).join("");
 
-  html += renderProgressChartsHTML(state, DEFAULT_DAYS);
+  html += renderProgressChartsHTML(state, getScheduleDaysWithCourses());
   container.innerHTML = html;
 }
 
@@ -432,7 +472,7 @@ function renderArchiveView() {
 
   const doneChapters = state.chapters.filter(c => c.done);
   const doneSlots = [];
-  DEFAULT_DAYS.forEach(d => d.slots.forEach(s => {
+  getScheduleDaysWithCourses().forEach(d => d.slots.forEach(s => {
     if (isBlockDone(s.index)) doneSlots.push({ ...s, dayLabel: d.label });
   }));
   const finishedExams = getFinishedExams();
@@ -783,6 +823,7 @@ window.addNewCourse = () => {
   populateCourseDropdown(code);
   document.getElementById("new-course-box").classList.add("hidden");
   persistState();
+  renderAll();
 };
 
 window.handleChapterSubmit = (e) => {
@@ -805,7 +846,14 @@ window.handleChapterSubmit = (e) => {
     }
   } else {
     const valid = getValidSlotsForCourse(course);
-    const slotIndex = valid.length ? valid[0] : 0;
+    let slotIndex;
+    if (valid.length) {
+      slotIndex = valid[0];
+    } else {
+      const cObj = state.courses.find(c => c.code === course);
+      const fallbackDate = cObj && cObj.examDate ? shiftIsoDate(cObj.examDate, -1) : new Date().toISOString().slice(0, 10);
+      slotIndex = Number(fallbackDate.replace(/-/g, "")) * 10 + 1;
+    }
     state.chapters.push({
       id: "ch_" + Date.now(),
       num,
