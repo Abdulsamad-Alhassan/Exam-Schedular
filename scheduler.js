@@ -217,20 +217,49 @@ function renderAll() {
   renderArchiveView();
 }
 
+function formatShortExamDate(dateStr) {
+  if (!dateStr) return "";
+  const d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+function getCourseThemeClass(code) {
+  if (code === "DL") return "subj-dl";
+  if (code === "KRR") return "subj-krr";
+  if (code === "PCA") return "subj-pca";
+  return "subj-custom";
+}
+
 function renderHeaderProgress() {
   const total = state.chapters.length;
   const done = state.chapters.filter(c => c.done).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
   document.getElementById("header-progress-text").textContent = `Progress (${pct}%)`;
 
-  const dd = document.getElementById("progress-dropdown");
-  dd.innerHTML = state.courses.map(course => {
+  const container = document.getElementById("progress-cards");
+  if (!container) return;
+
+  container.innerHTML = state.courses.map(course => {
     const list = state.chapters.filter(c => c.course === course.code);
     const cDone = list.filter(c => c.done).length;
     const cPct = list.length ? Math.round((cDone / list.length) * 100) : 0;
+    const themeClass = getCourseThemeClass(course.code);
+    const examLabel = formatShortExamDate(course.examDate);
+
     return `
-      <div class="prog-row">
-        <div class="prog-label"><strong>${course.code}</strong><span>${cDone}/${list.length} (${cPct}%)</span></div>
+      <div class="progress-card ${themeClass}">
+        <div class="progress-card-top">
+          <div class="progress-card-title">
+            <span class="subject-dot"></span>
+            <span>${course.name}</span>
+          </div>
+          <span class="progress-card-pct">${cPct}%</span>
+        </div>
+        <div class="progress-card-meta">
+          <span>${cDone}/${list.length} chapters</span>
+          <span>Exam: ${examLabel}</span>
+        </div>
         <div class="prog-bar"><div class="prog-fill" style="width:${cPct}%"></div></div>
       </div>`;
   }).join("");
@@ -490,7 +519,11 @@ window.switchArchiveSubTab = (tab) => {
 };
 
 window.toggleProgressMenu = () => {
-  document.getElementById("progress-dropdown").classList.toggle("hidden");
+  const panel = document.getElementById("progress-panel");
+  const chevron = document.getElementById("progress-chevron");
+  if (!panel) return;
+  const isNowHidden = panel.classList.toggle("hidden");
+  if (chevron) chevron.classList.toggle("rotated", !isNowHidden);
 };
 
 window.toggleChapterDone = (id) => {
